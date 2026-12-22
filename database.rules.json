@@ -1,0 +1,11 @@
+{
+  "rules": {
+    "dubongRooms": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null",
+        ".validate": "$code.matches(/^[0-9]{4}$/)"
+      }
+    }
+  }
+}
