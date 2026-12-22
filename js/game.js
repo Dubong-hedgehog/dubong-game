@@ -163,6 +163,7 @@
 
   function leave() {
     const code = S.code, room = S.room;
+    if (S.unwatch) { S.unwatch(); S.unwatch = null; } 
     if (room && room.status !== 'playing' && room.players[S.uid]) {
       Store.tx(code, cur => {
         if (!cur) return null;
