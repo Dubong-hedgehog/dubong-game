@@ -76,7 +76,7 @@
     name: '', color: COLORS[0],
     sheet: null,           // 'shop' | {player: uid}
     letter: { target: null, picks: [] },
-    seenRoll: 0, seenLevel: 0, busy: false
+    seenRoll: 0, seenLevel: 0, seenLog: 0, turnKey: '', busy: false
   };
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -163,7 +163,7 @@
 
   function leave() {
     const code = S.code, room = S.room;
-    if (S.unwatch) { S.unwatch(); S.unwatch = null; } 
+    if (S.unwatch) { S.unwatch(); S.unwatch = null; }
     if (room && room.status !== 'playing' && room.players[S.uid]) {
       Store.tx(code, cur => {
         if (!cur) return null;
@@ -191,15 +191,25 @@
         const mine = d[S.uid] || 0;
         if (mine > 0) toast('밀웜 +' + mine, 'good');
         else if (mine < 0) toast('밀웜 ' + mine, 'bad');
+        Sound.play('dice');
+        setTimeout(() => Sound.play(mine > 0 ? 'coin' : mine < 0 ? 'lose' : 'click'), 380);
         document.body.classList.remove('rolled'); void document.body.offsetWidth; document.body.classList.add('rolled');
       }
     }
     if (room && room.lastLevelUp && room.lastLevelUp.n !== S.seenLevel) {
       const first = S.seenLevel === 0;
       S.seenLevel = room.lastLevelUp.n;
-      if (!first && room.players[room.lastLevelUp.uid]) showLevelUp(room.lastLevelUp.uid, room.lastLevelUp.stage);
+      if (!first && room.players[room.lastLevelUp.uid]) { showLevelUp(room.lastLevelUp.uid, room.lastLevelUp.stage); Sound.play(room.lastLevelUp.stage >= 5 ? 'win' : 'levelup'); }
     }
     if (room && room.turn && room.turn.phase !== 'letter') S.letter = { target: null, picks: [] };
+    if (room) {
+      const fresh = room.log.filter(l => l.n > S.seenLog);
+      if (S.seenLog) fresh.forEach(l => { if (l.kind === 'buy') Sound.play('buy'); if (l.kind === 'special') Sound.play('special'); });
+      if (room.log.length) S.seenLog = room.log[room.log.length - 1].n;
+      const turnKey = room.status === 'playing' && R.currentUid(room) === S.uid && room.turn.phase === 'roll' ? room.round + '-' + room.turn.idx + '-' + room.seq : '';
+      if (turnKey && turnKey !== S.turnKey) setTimeout(() => Sound.play('turn'), 700);
+      S.turnKey = turnKey;
+    }
     render();
   }
 
@@ -223,6 +233,8 @@
     const room = S.room;
     const screen = !S.code ? 'entry' : !room ? 'loading' : room.status === 'lobby' ? 'lobby' : room.status === 'playing' ? 'game' : 'end';
     document.querySelectorAll('.screen').forEach(el => el.classList.toggle('active', el.id === 'scr-' + screen));
+    Sound.bgm(screen === 'lobby' || screen === 'game');
+    document.querySelectorAll('.snd').forEach(b => { b.textContent = Sound.label(); });
     if (screen === 'entry') renderEntry();
     if (screen === 'lobby') renderLobby();
     if (screen === 'game') renderGame();
