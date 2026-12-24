@@ -32,7 +32,8 @@
   ];
   const START_COINS = 3;
   const START_CARDS = { leaf: 1, basket: 1 };
-  const SUPPLY = 6;
+  const SUPPLY_BY_PLAYERS = { 2: 4, 3: 5, 4: 6 };          // 일반 카드 종류별 수량
+  const SPECIAL_BY_PLAYERS = { 2: 1, 3: 2, 4: 2 };         // 특수 카드 종류별 수량
   const SEAL_TURNS = 2;
   const MAX_PLAYERS = 4;
   const LOG_KEEP = 30;
@@ -120,15 +121,30 @@
       p.coins = START_COINS; p.stage = 1; p.cards = Object.assign({}, START_CARDS); p.seals = []; p.special = null;
     }
     room.market = {};
-    for (const id of CARD_ORDER) room.market[id] = CARDS[id].type === 'purple' ? n : SUPPLY;
-    const first = Math.floor((rng || Math.random)() * n);
+    for (const id of CARD_ORDER) room.market[id] = CARDS[id].type === 'purple' ? SPECIAL_BY_PLAYERS[n] : SUPPLY_BY_PLAYERS[n];
+    // 3) 선 정하기: 모두 주사위 1개, 가장 높은 사람이 먼저 (동점이면 그 사람들끼리 다시)
+    const r = rng || Math.random;
+    const rounds = [];
+    let tied = room.order.slice();
+    while (tied.length > 1 && rounds.length < 10) { // 10번 연속 동점이면 그중 첫 사람
+      const roll = {};
+      tied.forEach(u => { roll[u] = 1 + Math.floor(r() * 6); });
+      rounds.push(roll);
+      const top = Math.max(...tied.map(u => roll[u]));
+      tied = tied.filter(u => roll[u] === top);
+    }
+    const first = room.order.indexOf(tied[0]);
+    room.firstRoll = { rounds, first: tied[0], n: Date.now() };
     room.status = 'playing';
     room.winner = null;
     room.round = 1;
     room.log = [];
     room.lastRoll = null;
     room.turn = { idx: first, phase: 'roll', dice: null, extra: false, pending: null };
+    rounds.forEach((roll, i) => addLog(room, `${i ? '동점! 다시 굴려서 ' : '선 정하기 '}주사위: ` + Object.keys(roll).map(u => `${nameOf(room, u)} ${roll[u]}`).join(', '), 'system'));
     addLog(room, `게임 시작! ${nameOf(room, room.order[first])}부터 시작해요.`, 'system');
+    room.endReason = null;
+    room.left = null;
     return room;
   }
 
@@ -136,7 +152,9 @@
     normalize(room);
     if (room.hostUid !== uid) fail('방장만 할 수 있어요.');
     if (room.status === 'playing') fail('게임이 진행 중이에요.');
-    room.status = 'lobby'; room.turn = null; room.winner = null; room.lastRoll = null; room.log = [];
+    room.status = 'lobby'; room.turn = null; room.winner = null; room.lastRoll = null; room.log = []; room.endReason = null; room.firstRoll = null;
+    (room.left || []).forEach(u => { delete room.players[u]; });
+    room.left = null;
     return room;
   }
 
@@ -415,8 +433,37 @@
     return endTurn(room);
   }
 
+  /* 연결이 끊긴 사람을 게임에서 제외. 1명만 남으면 그 사람이 승리 */
+  function forfeit(room, byUid, goneUid) {
+    normalize(room);
+    if (room.status !== 'playing') fail('진행 중인 게임이 아니에요.');
+    if (!room.order.includes(goneUid) || byUid === goneUid) fail('제외할 수 없어요.');
+    const gone = room.players[goneUid];
+    if (gone.online !== false) fail('다시 연결됐어요.');
+    const cur = currentUid(room);
+    const goneIdx = room.order.indexOf(goneUid);
+    room.order = room.order.filter(u => u !== goneUid);
+    room.left = (room.left || []).concat(goneUid);
+    addLog(room, `${gone.name}의 연결이 끊겨 게임에서 빠졌어요`, 'system');
+    if (room.order.length === 1) {
+      room.status = 'ended';
+      room.winner = room.order[0];
+      room.endReason = 'disconnect';
+      room.turn.phase = 'done';
+      addLog(room, `${nameOf(room, room.winner)} 승리! (상대 연결 끊김)`, 'system');
+      return room;
+    }
+    if (cur === goneUid) {
+      room.turn = { idx: goneIdx % room.order.length, phase: 'roll', dice: null, extra: false, pending: null };
+    } else {
+      room.turn.idx = room.order.indexOf(cur);
+      if (room.turn.phase === 'gift' && room.turn.pending && room.turn.pending.target === goneUid) { room.turn.pending = null; room.turn.phase = 'buy'; }
+    }
+    return room;
+  }
+
   const api = {
-    CARDS, CARD_ORDER, STAGES, START_COINS, START_CARDS, SUPPLY, MAX_PLAYERS, RuleError,
+    CARDS, CARD_ORDER, STAGES, START_COINS, START_CARDS, SUPPLY_BY_PLAYERS, SPECIAL_BY_PLAYERS, MAX_PLAYERS, RuleError, forfeit,
     normalize, createRoom, joinRoom, leaveRoom, startGame, backToLobby,
     roll, resolveRoll, chooseLetter, chooseGiftTarget, respondGift, autoGift,
     buy, canBuy, levelUp, canLevelUp, pass, skipAway,
