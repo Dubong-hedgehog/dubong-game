@@ -239,9 +239,18 @@
       const end = `rotateX(${x}deg) rotateY(${y}deg)`;
       if (reduceMotion()) { cube.style.transform = end; return; }
       const sx = x + 720 + Math.floor(Math.random() * 4) * 90, sy = y + 540 + Math.floor(Math.random() * 4) * 90, sz = Math.floor(Math.random() * 4) * 90;
+      const dur = 1100 + i * 150;
+      if (typeof cube.animate !== 'function') { // 옛 브라우저: CSS 전환으로 대신 굴림
+        cube.style.transition = 'none';
+        cube.style.transform = `rotateX(${sx}deg) rotateY(${sy}deg) rotateZ(${sz}deg)`;
+        void cube.offsetWidth;
+        cube.style.transition = `transform ${dur}ms cubic-bezier(.15,.85,.3,1)`;
+        cube.style.transform = end;
+        return;
+      }
       cube.style.transform = end;
-      cube.animate([{ transform: `rotateX(${sx}deg) rotateY(${sy}deg) rotateZ(${sz}deg)` }, { transform: end }], { duration: 1100 + i * 150, easing: 'cubic-bezier(.15,.85,.3,1)' });
-      cube.parentNode.animate([{ transform: 'translateY(-140px) scale(.7)' }, { transform: 'translateY(0) scale(1.05)', offset: .55 }, { transform: 'translateY(-18px)', offset: .72 }, { transform: 'translateY(0) scale(1)' }], { duration: 1100 + i * 150, easing: 'ease-out' });
+      cube.animate([{ transform: `rotateX(${sx}deg) rotateY(${sy}deg) rotateZ(${sz}deg)` }, { transform: end }], { duration: dur, easing: 'cubic-bezier(.15,.85,.3,1)' });
+      cube.parentNode.animate([{ transform: 'translateY(-140px) scale(.7)' }, { transform: 'translateY(0) scale(1.05)', offset: .55 }, { transform: 'translateY(-18px)', offset: .72 }, { transform: 'translateY(0) scale(1)' }], { duration: dur, easing: 'ease-out' });
     });
   }
 
