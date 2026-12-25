@@ -155,8 +155,66 @@ body.rolled .die { animation: shake .45s ease; }
 .shop-row .btn { min-width: 56px; }
 
 /* 레벨업 / 종료 */
-.levelup { position: fixed; inset: 0; background: var(--brown); display: none; align-items: center; justify-content: center; z-index: 30; color: #FFF8EC; }
-.levelup.show { display: flex; }
+
+/* 주사위 색 고르기 */
+.dswatch { width: 46px; height: 46px; border-radius: 12px; border: 1.5px solid #DCCDB4; background: var(--card); display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.dswatch span { width: 32px; height: 32px; border-radius: 7px; display: grid; grid-template-columns: repeat(3, 1fr); padding: 4px; gap: 1px; box-shadow: inset 0 0 0 1px #0002; }
+.dswatch span i { width: 5px; height: 5px; border-radius: 50%; place-self: center; }
+.dswatch.on { border: 3px solid var(--ink); }
+.swatches { flex-wrap: wrap; }
+.dice-mini { width: 26px; height: 26px; border-radius: 6px; display: grid; grid-template-columns: repeat(3, 1fr); padding: 3px; gap: 1px; box-shadow: inset 0 0 0 1px #0002; flex-shrink: 0; }
+.dice-mini i { width: 4px; height: 4px; border-radius: 50%; place-self: center; }
+/* 대기실 모드·팀 */
+.segs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 20px; }
+.seg { min-height: 64px; border-radius: 14px; border: 1.5px solid #DCCDB4; background: var(--card); font-size: 16px; font-weight: 700; color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; padding: 6px; }
+.seg small { font-size: 11px; font-weight: 400; color: var(--muted); }
+.seg.on { border: 2.5px solid var(--brown); background: #F3E6D3; }
+.seg:disabled { cursor: default; }
+.seg:disabled:not(.on) { opacity: .55; }
+.teambox { border: 2px solid var(--c); border-radius: 16px; padding: 8px; display: flex; flex-direction: column; gap: 6px; background: color-mix(in srgb, var(--c) 7%, var(--bg)); }
+.team-h { display: flex; align-items: center; gap: 8px; padding: 2px 4px; }
+.team-h b { color: var(--c); font-size: 15px; }
+.team-h span { font-size: 12px; color: var(--muted); flex: 1; }
+.team-h .btn { min-height: 36px; }
+/* 게임 화면 추가 */
+.opp-t .mem { display: flex; flex-wrap: wrap; gap: 2px 4px; }
+.opp-t .mem i { font-style: normal; }
+.opp-t .mem i.now { color: var(--ink); font-weight: 700; text-decoration: underline; }
+.myturn.team { background: var(--brown2); }
+.fr-title { font-family: 'Jua', sans-serif; font-size: 20px; }
+.fr-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.fr-item { display: flex; align-items: center; justify-content: space-between; background: var(--brown2); border-radius: 12px; padding: 6px 10px; min-height: 48px; }
+.fr-item.me { box-shadow: 0 0 0 2px var(--gold) inset; }
+.fr-item .die { width: 36px; height: 36px; padding: 5px; }
+.fr-item .die i { width: 7px; height: 7px; }
+.fr-item .wait { font-size: 12px; color: #F1DCC2; }
+.fr-row b { font-family: 'Jua', sans-serif; font-size: 22px; }
+.pick.coins svg { width: 56px; height: 56px; margin: 8px 0; }
+/* 연출 오버레이 */
+.overlay { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; z-index: 30; color: #FFF8EC; }
+.overlay.show { display: flex; }
+.overlay.lv { background: var(--brown); }
+.overlay.rollfx { background: rgba(46,36,28,.72); }
+.rf-box { width: 100%; max-width: 420px; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.rf-who { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 700; background: rgba(0,0,0,.25); padding: 6px 14px; border-radius: 999px; }
+.rf-dice { display: flex; gap: 28px; justify-content: center; min-height: 120px; align-items: center; perspective: 700px; }
+.cube-wrap { width: 84px; height: 84px; }
+.cube { width: 84px; height: 84px; position: relative; transform-style: preserve-3d; }
+.cube .face { position: absolute; inset: 0; border-radius: 14px; display: grid; grid-template-columns: repeat(3, 1fr); padding: 12px; gap: 4px; box-shadow: inset 0 0 0 2px rgba(0,0,0,.12), inset 0 -6px 10px rgba(0,0,0,.12); backface-visibility: hidden; }
+.cube .face i { width: 14px; height: 14px; border-radius: 50%; place-self: center; }
+.cube .f1 { transform: translateZ(42px); }
+.cube .f6 { transform: rotateY(180deg) translateZ(42px); }
+.cube .f2 { transform: rotateY(90deg) translateZ(42px); }
+.cube .f5 { transform: rotateY(-90deg) translateZ(42px); }
+.cube .f3 { transform: rotateX(90deg) translateZ(42px); }
+.cube .f4 { transform: rotateX(-90deg) translateZ(42px); }
+.rf-sum { font-family: 'Jua', sans-serif; font-size: 26px; }
+.rf-sum b { font-size: 44px; color: var(--gold); }
+.rf-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.rf-lines li { background: rgba(255,248,236,.95); color: var(--ink); border-radius: 12px; padding: 8px 12px; font-size: 14px; text-align: left; }
+.rf-me { font-family: 'Jua', sans-serif; font-size: 24px; padding: 6px 18px; border-radius: 999px; }
+.rf-me.good { background: var(--green); }
+.rf-me.bad { background: #A8401A; }
 .lv-box { width: 100%; max-width: 420px; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
 .lv-sub { font-size: 14px; color: #F1DCC2; }
 .lv-title { font-family: 'Jua', sans-serif; font-size: 34px; }
@@ -194,7 +252,7 @@ body.rolled .die { animation: shake .45s ease; }
   <div class="form">
     <label for="in-name">내 이름</label>
     <input class="input" id="in-name" maxlength="10" placeholder="이름">
-    <label>내 색 (이름표에 표시)</label>
+    <label>내 주사위 색 (내가 굴리는 주사위가 이 색으로 보여요)</label>
     <div class="swatches" id="swatches"></div>
     <button class="btn green" style="margin-top:10px" onclick="Dubong.create()">새 방 만들기</button>
     <div class="or">또는 친구 방에 참가</div>
@@ -214,8 +272,12 @@ body.rolled .die { animation: shake .45s ease; }
     <div class="codebox" id="lobby-code">----</div>
     <div style="display:flex;gap:8px;margin-top:8px"><button class="btn gold small" onclick="Dubong.copyCode()">초대 링크 보내기</button><button class="btn ghost small snd" onclick="this.textContent=Sound.cycle()">음악 켜짐</button></div>
   </div>
+  <div class="sec-h" style="margin:18px 20px 8px"><span>게임 방식</span><span class="muted" id="lobby-mode-note"></span></div>
+  <div class="segs" id="lobby-mode"></div>
   <div class="sec-h" style="margin:18px 20px 8px"><span>함께하는 친구 <span id="lobby-count"></span></span><span class="muted">2명 이상이면 시작</span></div>
   <div class="list" id="lobby-players"></div>
+  <div class="sec-h" style="margin:18px 20px 8px"><span>내 주사위 색</span></div>
+  <div class="swatches" id="lobby-dice" style="padding:0 20px"></div>
   <div class="foot">
     <div class="muted center" id="lobby-wait">방장이 시작하길 기다리는 중…</div>
     <button class="btn green" id="btn-start" onclick="Dubong.start()">게임 시작</button>
@@ -230,7 +292,7 @@ body.rolled .die { animation: shake .45s ease; }
   <div class="hero" id="g-hero"></div>
   <div class="turnbox" id="g-turn"></div>
   <div id="g-pending"></div>
-  <div class="sec-h"><span>내 두봉이 집 · 숫자별 수입</span><span class="muted">지금 나온 숫자는 노란 칸</span></div>
+  <div class="sec-h"><span id="g-village-h">내 두봉이 집 · 숫자별 수입</span><span class="muted">지금 나온 숫자는 노란 칸</span></div>
   <div class="village" id="g-village"></div>
   <div class="sec-h"><span>기록</span></div>
   <ul class="log" id="g-log"></ul>
@@ -250,7 +312,7 @@ body.rolled .die { animation: shake .45s ease; }
 </section>
 
 <div class="sheet" id="sheet" onclick="if(event.target===this)Dubong.closeSheet()"><div class="sheet-body"></div></div>
-<div class="levelup" id="levelup"></div>
+<div class="overlay" id="overlay"></div>
 
 <script src="js/sound.js"></script>
 <script src="js/rules.js"></script>
