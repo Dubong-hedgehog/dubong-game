@@ -1,11 +1,15 @@
 /* 두봉이 키우기 — 화면 + Firebase 실시간 연동
    방 데이터: dubongRooms/{4자리 코드}
-   모든 변경은 방 전체 트랜잭션 + rules.js 로 처리 → 두 사람이 동시에 눌러도 꼬이지 않음 */
+   모든 변경은 방 전체 트랜잭션 + rules.js 로 처리 → 여러 명이 동시에 눌러도 꼬이지 않음 */
 (function () {
   'use strict';
   const R = window.DubongRules;
   const IMG = 'img/';
-  const COLORS = ['#8A5A3B', '#2F6FDB', '#23804A', '#C4501F'];
+  const SIDE_COLORS = ['#8A5A3B', '#2F6FDB', '#23804A', '#C4501F'];
+  const DICE_COLORS = [
+    { c: '#FFFFFF', name: '흰색' }, { c: '#E0473C', name: '빨강' }, { c: '#F2C94C', name: '노랑' }, { c: '#2E9E5B', name: '초록' },
+    { c: '#3A6FD8', name: '파랑' }, { c: '#8E63D2', name: '보라' }, { c: '#F28DB2', name: '분홍' }, { c: '#2E241C', name: '검정' }
+  ];
   const TYPE_LABEL = { blue: '채집', green: '돌봄', red: '장난', purple: '특수' };
   const TYPE_COLOR = { blue: '#2F6FDB', green: '#23804A', red: '#C4501F', purple: '#7A5AC8' };
   const AWAY_MS = 90 * 1000;
@@ -77,13 +81,16 @@
   /* ---------- 상태 ---------- */
   const S = {
     uid: null, code: null, room: null, unwatch: null, unpresence: null,
-    name: '', color: COLORS[0],
-    sheet: null,           // 'shop' | {player: uid}
+    name: '', dice: localStorage.getItem('dubong_dice') || '#FFFFFF',
+    sheet: null,                         // 'shop' | {side: sid}
     letter: { target: null, picks: [] },
-    seenRoll: 0, seenLevel: 0, seenLog: 0, seenFirst: 0, seenEnd: '', turnKey: '', offSeen: {}, busy: false
+    gift: null,                          // {kind:'card', id} | {kind:'coins'}
+    primed: false, seenRoll: 0, seenLevel: 0, seenLog: 0, seenDecided: '', seenEnd: '', turnKey: '',
+    offSeen: {}, busy: false
   };
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const reduceMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function toast(msg, kind) {
     const t = document.createElement('div');
@@ -111,8 +118,27 @@
     } finally { S.busy = false; render(); }
   }
 
+  /* ---------- 도우미 ---------- */
+  const mySid = () => S.room ? R.sideOf(S.room, S.uid) : null;
+  const pname = (room, u) => (room.players[u] && room.players[u].name) || '?';
+  const diceOf = (room, u) => (room.players[u] && room.players[u].dice) || '#FFFFFF';
+  function membersLabel(room, sid) {
+    const s = room.sides[sid];
+    if (room.mode !== 'team') return '';
+    return s.members.map(u => pname(room, u) + (u === S.uid ? '(나)' : '')).join(' · ');
+  }
+  function diceLabel(id) { const d = R.CARDS[id].dice; return d.length > 1 ? d[0] + '–' + d[d.length - 1] : String(d[0]); }
+  function pipColor(bg) { return ['#FFFFFF', '#F2C94C', '#F28DB2'].includes(bg) ? '#2E241C' : '#FFFFFF'; }
+
   /* ---------- 입장 ---------- */
   function loadName() { return localStorage.getItem('dubong_name') || ''; }
+
+  function readName() {
+    const n = ($('in-name').value || '').trim().slice(0, 10);
+    if (!n) { toast('이름을 입력해주세요.', 'err'); return null; }
+    S.name = n; localStorage.setItem('dubong_name', n);
+    return n;
+  }
 
   async function createRoom() {
     const name = readName(); if (!name) return;
@@ -123,9 +149,9 @@
         await Store.tx(code, cur => {
           made = false;
           const stale = cur && (cur.status === 'ended' || Date.now() - (cur.updatedAt || 0) > 6 * 3600 * 1000);
-          if (cur && !stale) return; // 사용 중인 코드 → 다른 코드로
+          if (cur && !stale) return;
           made = true;
-          return R.createRoom(code, S.uid, name, S.color, Date.now());
+          return R.createRoom(code, S.uid, name, SIDE_COLORS[0], Date.now(), S.dice);
         });
       } catch (e) { console.error(e); toast('방을 만들지 못했어요. 인터넷 연결을 확인해주세요.', 'err'); return; }
       if (made) return enterRoom(code);
@@ -142,22 +168,17 @@
       await Store.tx(code, cur => {
         missing = false;
         if (!cur) { missing = true; return null; }
-        return R.joinRoom(R.normalize(cur), S.uid, name, S.color, Date.now());
+        const r = R.normalize(cur);
+        const color = SIDE_COLORS[r.joinOrder.length % SIDE_COLORS.length];
+        return R.joinRoom(r, S.uid, name, color, Date.now(), S.dice);
       });
       if (missing) { toast('그런 방이 없어요. 코드를 확인해주세요.', 'err'); return; }
       enterRoom(code);
     } catch (e) { toast(e instanceof R.RuleError ? e.message : '참가하지 못했어요.', 'err'); }
   }
 
-  function readName() {
-    const n = ($('in-name').value || '').trim().slice(0, 10);
-    if (!n) { toast('이름을 입력해주세요.', 'err'); return null; }
-    S.name = n; localStorage.setItem('dubong_name', n);
-    return n;
-  }
-
   function enterRoom(code) {
-    S.code = code;
+    S.code = code; S.primed = false;
     localStorage.setItem('dubong_lastRoom', code);
     history.replaceState(null, '', location.pathname + '?room=' + code + (window.DUBONG_MOCK ? '&mock=1' : ''));
     if (S.unwatch) S.unwatch();
@@ -172,89 +193,155 @@
       Store.tx(code, cur => {
         if (!cur) return null;
         const r = R.leaveRoom(R.normalize(cur), S.uid);
-        return r.order.length ? r : null;
+        return r.joinOrder.length ? r : null;
       }).catch(() => {});
     }
-    if (S.unwatch) S.unwatch();
     if (S.unpresence) S.unpresence();
-    S.code = null; S.room = null; S.sheet = null;
+    S.code = null; S.room = null; S.sheet = null; Overlay.clear();
     localStorage.removeItem('dubong_lastRoom');
     history.replaceState(null, '', location.pathname + (window.DUBONG_MOCK ? '?mock=1' : ''));
     render();
   }
 
-  /* ---------- 방 변화 감지 (연출) ---------- */
+  /* ---------- 연출 큐 (주사위 → 선 결정 → 레벨업 순서로, 서로 덮지 않게) ---------- */
+  const Overlay = {
+    q: [], cur: null, timer: null,
+    push(item) { this.q.push(item); if (!this.cur) this.next(); },
+    next() {
+      clearTimeout(this.timer);
+      const el = $('overlay');
+      this.cur = this.q.shift() || null;
+      if (!this.cur) { el.classList.remove('show'); el.innerHTML = ''; return; }
+      el.className = 'overlay show ' + (this.cur.cls || '');
+      el.innerHTML = this.cur.html;
+      if (this.cur.after) this.cur.after(el);
+      if (this.cur.ms) this.timer = setTimeout(() => this.next(), this.cur.ms);
+    },
+    clear() { this.q = []; this.cur = null; clearTimeout(this.timer); const el = $('overlay'); if (el) { el.classList.remove('show'); el.innerHTML = ''; } }
+  };
+
+  // 정육면체 주사위: 앞1 뒤6 오른2 왼5 위3 아래4
+  const FACE_ROT = { 1: [0, 0], 6: [0, 180], 2: [0, -90], 5: [0, 90], 3: [-90, 0], 4: [90, 0] };
+  function cubeHtml(bg) {
+    const pc = pipColor(bg);
+    const face = (v, cls) => `<div class="face ${cls}" style="background:${bg}">${pipGrid(v, pc)}</div>`;
+    return `<div class="cube-wrap"><div class="cube">${face(1, 'f1')}${face(6, 'f6')}${face(2, 'f2')}${face(5, 'f5')}${face(3, 'f3')}${face(4, 'f4')}</div></div>`;
+  }
+  function pipGrid(v, pc) {
+    const pos = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] }[v] || [];
+    let h = '';
+    for (let i = 1; i <= 9; i++) h += `<i${pos.includes(i) ? ` class="pip" style="background:${pc}"` : ''}></i>`;
+    return h;
+  }
+  function animateCubes(el, dice) {
+    el.querySelectorAll('.cube').forEach((cube, i) => {
+      const [x, y] = FACE_ROT[dice[i]];
+      const end = `rotateX(${x}deg) rotateY(${y}deg)`;
+      if (reduceMotion()) { cube.style.transform = end; return; }
+      const sx = x + 720 + Math.floor(Math.random() * 4) * 90, sy = y + 540 + Math.floor(Math.random() * 4) * 90, sz = Math.floor(Math.random() * 4) * 90;
+      cube.style.transform = end;
+      cube.animate([{ transform: `rotateX(${sx}deg) rotateY(${sy}deg) rotateZ(${sz}deg)` }, { transform: end }], { duration: 1100 + i * 150, easing: 'cubic-bezier(.15,.85,.3,1)' });
+      cube.parentNode.animate([{ transform: 'translateY(-140px) scale(.7)' }, { transform: 'translateY(0) scale(1.05)', offset: .55 }, { transform: 'translateY(-18px)', offset: .72 }, { transform: 'translateY(0) scale(1)' }], { duration: 1100 + i * 150, easing: 'ease-out' });
+    });
+  }
+
+  function showRollFx(room, lr) {
+    const roller = room.players[lr.uid];
+    const bg = diceOf(room, lr.uid);
+    const mine = lr.sid && mySid() === lr.sid;
+    const d = (lr.deltas || {})[mySid()] || 0;
+    const lines = (lr.lines || []).slice(0, 6);
+    Overlay.push({
+      cls: 'rollfx',
+      ms: lr.first ? 1900 : 2800,
+      html: `<div class="rf-box" onclick="Dubong.overlayNext()">
+        <div class="rf-who"><span class="dot" style="background:${esc(bg)};border:1px solid #0003"></span>${esc(roller ? roller.name : '')}${lr.uid === S.uid ? ' (나)' : ''}${lr.first ? ' · 순서 정하기' : ''}</div>
+        <div class="rf-dice">${lr.dice.map(() => cubeHtml(bg)).join('')}</div>
+        <div class="rf-sum">${lr.dice.length > 1 ? lr.dice.join(' + ') + ' = ' : ''}<b>${lr.sum}</b></div>
+        ${lr.first ? '' : `<ul class="rf-lines">${lines.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`}
+        ${!lr.first && d ? `<div class="rf-me ${d > 0 ? 'good' : 'bad'}">${mine ? '우리' : '내'} 밀웜 ${d > 0 ? '+' : ''}${d}</div>` : ''}
+      </div>`,
+      after: el => {
+        animateCubes(el, lr.dice);
+        Sound.play('dice');
+        el.querySelectorAll('.rf-sum, .rf-lines, .rf-me').forEach(x => { x.style.opacity = 0; setTimeout(() => { x.style.transition = 'opacity .3s'; x.style.opacity = 1; }, reduceMotion() ? 0 : 1100); });
+        if (!lr.first) setTimeout(() => Sound.play(d > 0 ? 'coin' : d < 0 ? 'lose' : 'click'), 1150);
+      }
+    });
+  }
+
+  function showFirstDecided(room) {
+    const fr = room.firstRoll;
+    const first = fr.decided;
+    const sid = R.sideOf(room, first);
+    Overlay.push({
+      cls: 'lv',
+      html: `<div class="lv-box">
+        <div class="lv-sub">누가 먼저 할까?</div>
+        <div class="lv-title">순서 결정!</div>
+        ${fr.history.map((roll, i) => `<div class="fr-round">${i ? '<div class="lv-sub">동점! 다시 굴린 결과</div>' : ''}${Object.keys(roll).map(u => `<div class="fr-row${u === first && i === fr.history.length - 1 ? ' win' : ''}"><span>${esc(pname(room, u))}${u === S.uid ? ' (나)' : ''}</span><b>${roll[u]}</b></div>`).join('')}</div>`).join('')}
+        <div class="lv-name">${esc(pname(room, first))}${first === S.uid ? ' (나)' : ''}${room.mode === 'team' && sid ? ' · ' + esc(room.sides[sid].name) : ''}부터 시작!</div>
+        <button class="btn gold" onclick="Dubong.overlayNext()">시작하기</button>
+      </div>`,
+      after: () => Sound.play('turn')
+    });
+  }
+
+  function showLevelUp(room, lv) {
+    const side = room.sides[lv.sid];
+    if (!side) return;
+    const st = R.STAGES[lv.stage];
+    const ours = lv.sid === mySid();
+    Overlay.push({
+      cls: 'lv',
+      html: `<div class="lv-box">
+        <div class="lv-sub">${esc(side.name)}${ours ? (room.mode === 'team' ? ' (우리 팀)' : ' (나)') : ''}의 두봉이</div>
+        <div class="lv-title">${lv.stage >= 5 ? '대장 두봉 탄생!' : '두봉이가 자랐어요!'}</div>
+        <div class="lv-img"><img src="${IMG}stage${lv.stage}.webp" alt="${esc(st.name)}"></div>
+        <div class="lv-name">${esc(R.STAGES[lv.stage - 1].name)} → ${esc(st.name)}</div>
+        ${lv.stage < 5 ? `<div class="lv-ability"><b>새 능력</b><span>${esc(st.ability)}</span></div>` : ''}
+        <button class="btn gold" onclick="Dubong.overlayNext()">좋아!</button>
+      </div>`,
+      after: () => Sound.play(lv.stage >= 5 ? 'win' : 'levelup')
+    });
+  }
+
+  /* ---------- 방 변화 감지 ---------- */
   function onRoomChange() {
     const room = S.room;
     if (S.code && !room) { toast('방이 닫혔어요.', 'err'); leave(); return; }
-    if (room && room.lastRoll && room.lastRoll.n !== S.seenRoll) {
-      const first = S.seenRoll === 0;
-      S.seenRoll = room.lastRoll.n;
-      if (!first) {
-        const d = room.lastRoll.deltas || {};
-        const mine = d[S.uid] || 0;
-        if (mine > 0) toast('밀웜 +' + mine, 'good');
-        else if (mine < 0) toast('밀웜 ' + mine, 'bad');
-        Sound.play('dice');
-        setTimeout(() => Sound.play(mine > 0 ? 'coin' : mine < 0 ? 'lose' : 'click'), 380);
-        document.body.classList.remove('rolled'); void document.body.offsetWidth; document.body.classList.add('rolled');
-      }
+    if (!room) return render();
+
+    // 처음 받은 상태는 '이미 지나간 일'로 기록만 하고 연출하지 않음
+    if (!S.primed) {
+      S.primed = true;
+      S.seenRoll = room.lastRoll ? room.lastRoll.n : 0;
+      S.seenLevel = room.lastLevelUp ? room.lastLevelUp.n : 0;
+      S.seenLog = room.log.length ? room.log[room.log.length - 1].n : 0;
+      S.seenDecided = room.firstRoll && room.firstRoll.decided ? room.startedAt + room.firstRoll.decided : '';
+      return render();
     }
-    if (room && room.lastLevelUp && room.lastLevelUp.n !== S.seenLevel) {
-      const first = S.seenLevel === 0;
-      S.seenLevel = room.lastLevelUp.n;
-      if (!first && room.players[room.lastLevelUp.uid]) { showLevelUp(room.lastLevelUp.uid, room.lastLevelUp.stage); Sound.play(room.lastLevelUp.stage >= 5 ? 'win' : 'levelup'); }
+
+    if (room.lastRoll && room.lastRoll.n !== S.seenRoll) { S.seenRoll = room.lastRoll.n; showRollFx(room, room.lastRoll); }
+    if (room.firstRoll && room.firstRoll.decided && room.startedAt + room.firstRoll.decided !== S.seenDecided) {
+      S.seenDecided = room.startedAt + room.firstRoll.decided; showFirstDecided(room);
     }
-    if (room && room.turn && room.turn.phase !== 'letter') S.letter = { target: null, picks: [] };
-    if (room && room.firstRoll && room.firstRoll.n !== S.seenFirst) {
-      const fresh = S.seenFirst !== 0 || (room.status === 'playing' && (room.round || 1) === 1 && room.log.length < 8);
-      S.seenFirst = room.firstRoll.n;
-      if (fresh && room.status === 'playing') showFirstRoll(room);
-    }
-    if (room && room.status === 'ended' && room.endReason === 'disconnect') {
+    if (room.lastLevelUp && room.lastLevelUp.n !== S.seenLevel) { S.seenLevel = room.lastLevelUp.n; showLevelUp(room, room.lastLevelUp); }
+
+    const fresh = room.log.filter(l => l.n > S.seenLog);
+    fresh.forEach(l => { if (l.kind === 'buy') Sound.play('buy'); if (l.kind === 'special') Sound.play('special'); });
+    if (room.log.length) S.seenLog = room.log[room.log.length - 1].n;
+
+    if (room.turn && room.turn.phase !== 'letter') S.letter = { target: null, picks: [] };
+    if (!room.turn || room.turn.phase !== 'gift') S.gift = null;
+    const turnKey = room.status === 'playing' && room.turn.phase === 'roll' && R.currentUid(room) === S.uid ? room.round + '-' + room.turn.idx + '-' + room.seq : '';
+    if (turnKey && turnKey !== S.turnKey) setTimeout(() => Sound.play('turn'), 1500);
+    S.turnKey = turnKey;
+    if (room.status === 'ended' && room.endReason === 'disconnect') {
       const key = room.code + room.winner + room.seq;
-      if (S.seenEnd !== key) { S.seenEnd = key; if (room.winner === S.uid) Sound.play('win'); }
-    }
-    if (room) {
-      const fresh = room.log.filter(l => l.n > S.seenLog);
-      if (S.seenLog) fresh.forEach(l => { if (l.kind === 'buy') Sound.play('buy'); if (l.kind === 'special') Sound.play('special'); });
-      if (room.log.length) S.seenLog = room.log[room.log.length - 1].n;
-      const turnKey = room.status === 'playing' && R.currentUid(room) === S.uid && room.turn.phase === 'roll' ? room.round + '-' + room.turn.idx + '-' + room.seq : '';
-      if (turnKey && turnKey !== S.turnKey) setTimeout(() => Sound.play('turn'), 700);
-      S.turnKey = turnKey;
+      if (S.seenEnd !== key) { S.seenEnd = key; if (room.winner === mySid()) Sound.play('win'); }
     }
     render();
-  }
-
-  function showFirstRoll(room) {
-    const rounds = room.firstRoll.rounds || [];
-    const first = room.players[room.firstRoll.first];
-    $('levelup').innerHTML = `
-      <div class="lv-box">
-        <div class="lv-sub">누가 먼저 할까?</div>
-        <div class="lv-title">선 정하기</div>
-        ${rounds.map((roll, i) => `<div class="fr-round">${i ? '<div class="lv-sub">동점! 다시 굴려요</div>' : ''}${Object.keys(roll).map(u => `<div class="fr-row${u === room.firstRoll.first && i === rounds.length - 1 ? ' win' : ''}"><span>${esc(room.players[u] ? room.players[u].name : '?')}${u === S.uid ? ' (나)' : ''}</span>${dieFace(roll[u])}</div>`).join('')}</div>`).join('')}
-        <div class="lv-name">${esc(first ? first.name : '')}${room.firstRoll.first === S.uid ? ' (나)' : ''}부터 시작!</div>
-        <button class="btn gold" onclick="Dubong.closeLevelUp()">시작하기</button>
-      </div>`;
-    $('levelup').classList.add('show');
-    Sound.play('dice');
-    setTimeout(() => Sound.play('turn'), 450);
-  }
-
-  function showLevelUp(uid, stage) {
-    const p = S.room.players[uid];
-    const st = R.STAGES[stage];
-    $('levelup').innerHTML = `
-      <div class="lv-box">
-        <div class="lv-sub">${esc(p.name)}${uid === S.uid ? ' (나)' : ''}의 두봉이</div>
-        <div class="lv-title">${stage >= 5 ? '대장 두봉 탄생!' : '두봉이가 자랐어요!'}</div>
-        <div class="lv-img"><img src="${IMG}stage${stage}.webp" alt="${esc(st.name)}"></div>
-        <div class="lv-name">${esc(R.STAGES[stage - 1].name)} → ${esc(st.name)}</div>
-        ${stage < 5 ? `<div class="lv-ability"><b>새 능력</b><span>${esc(st.ability)}</span></div>` : ''}
-        <button class="btn gold" onclick="Dubong.closeLevelUp()">좋아!</button>
-      </div>`;
-    $('levelup').classList.add('show');
   }
 
   /* ---------- 렌더링 ---------- */
@@ -271,27 +358,48 @@
     renderSheet();
   }
 
+  function diceSwatches(cur, handler) {
+    return DICE_COLORS.map(d => `<button class="dswatch${d.c === cur ? ' on' : ''}" aria-label="${d.name} 주사위" onclick="${handler}('${d.c}')"><span style="background:${d.c}">${pipGrid(5, pipColor(d.c))}</span></button>`).join('');
+  }
+
   function renderEntry() {
     if (!$('in-name').value) $('in-name').value = S.name || loadName();
-    $('swatches').innerHTML = COLORS.map(c => `<button class="swatch${c === S.color ? ' on' : ''}" style="--c:${c}" aria-label="색 선택" onclick="Dubong.pickColor('${c}')"><span></span></button>`).join('');
+    $('swatches').innerHTML = diceSwatches(S.dice, 'Dubong.pickDice');
   }
 
   function renderLobby() {
     const room = S.room;
     const host = room.hostUid === S.uid;
+    const team = room.mode === 'team';
+    const me = room.players[S.uid];
     $('lobby-code').textContent = room.code;
-    $('lobby-count').textContent = room.order.length + '/4';
-    $('lobby-players').innerHTML = room.order.map(u => {
+    $('lobby-count').textContent = room.joinOrder.length + '/4';
+    $('lobby-mode').innerHTML = `
+      <button class="seg${!team ? ' on' : ''}" ${host ? '' : 'disabled'} onclick="Dubong.mode('solo')">개인전<small>각자 내 보드</small></button>
+      <button class="seg${team ? ' on' : ''}" ${host ? '' : 'disabled'} onclick="Dubong.mode('team')">팀전<small>팀이 보드 공유 · 번갈아 굴리기</small></button>`;
+    $('lobby-mode-note').textContent = host ? '방장이 게임 방식을 정해요.' : '게임 방식은 방장이 정해요.';
+    const row = u => {
       const p = room.players[u];
-      return `<div class="row-player"><span class="dot" style="background:${esc(p.color)}"></span>
+      return `<div class="row-player"><span class="dice-mini" style="background:${esc(p.dice)}">${pipGrid(5, pipColor(p.dice))}</span>
         <img src="${IMG}stage1.webp" alt="">
         <span class="grow">${esc(p.name)}${u === S.uid ? ' (나)' : ''}</span>
         <span class="badge ${u === room.hostUid ? 'host' : ''}">${u === room.hostUid ? '방장' : (p.online === false ? '자리 비움' : '참가')}</span></div>`;
-    }).join('');
+    };
+    if (team) {
+      $('lobby-players').innerHTML = ['A', 'B'].map(t => {
+        const list = room.joinOrder.filter(u => room.players[u].team === t);
+        return `<div class="teambox" style="--c:${R.TEAMS[t].color}"><div class="team-h"><b>${R.TEAMS[t].name}</b><span>${list.length}명</span>
+          ${me && me.team !== t ? `<button class="btn small ghost" onclick="Dubong.team('${t}')">이 팀으로</button>` : ''}</div>${list.map(row).join('') || '<div class="muted center">아직 아무도 없어요</div>'}</div>`;
+      }).join('');
+    } else {
+      $('lobby-players').innerHTML = room.joinOrder.map(row).join('');
+    }
+    $('lobby-dice').innerHTML = me ? diceSwatches(me.dice, 'Dubong.lobbyDice') : '';
     const btn = $('btn-start');
     btn.style.display = host ? '' : 'none';
-    btn.disabled = room.order.length < 2;
-    btn.textContent = room.order.length < 2 ? '친구를 기다리는 중…' : '게임 시작';
+    const why = room.joinOrder.length < 2 ? '친구를 기다리는 중…' : (team ? R.teamCheck(room) : null);
+    btn.disabled = !!why;
+    btn.textContent = why || (team ? '팀전 시작' : '게임 시작');
     $('lobby-wait').style.display = host ? 'none' : '';
   }
 
@@ -300,48 +408,72 @@
     for (let i = 1; i <= 5; i++) h += `<span class="${i <= stage ? 'on' : ''}"></span>`;
     return `<div class="stagebar">${h}</div>`;
   }
-  function dieFace(v) {
-    const pos = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] }[v] || [];
-    let h = '';
-    for (let i = 1; i <= 9; i++) h += `<i class="${pos.includes(i) ? 'pip' : ''}"></i>`;
-    return `<div class="die">${h}</div>`;
+  function dieFace(v, bg) {
+    bg = bg || '#FFF8EC';
+    return `<div class="die" style="background:${bg}">${pipGrid(v, pipColor(bg === '#FFF8EC' ? '#FFFFFF' : bg))}</div>`;
   }
 
   function renderGame() {
-    const room = S.room, me = room.players[S.uid];
-    if (!me) { $('scr-game').innerHTML = '<div class="pad">관전 중이에요.</div>'; return; }
-    const cur = R.currentUid(room);
-    const myTurn = cur === S.uid;
+    const room = S.room;
+    const sid = mySid();
+    const me = sid ? room.sides[sid] : null;
+    if (!me) { $('g-hero').innerHTML = '<div class="pad">관전 중이에요.</div>'; return; }
     const ph = room.turn.phase;
+    const curSid = R.currentSid(room);
+    const roller = R.currentUid(room);
+    const myTurn = roller === S.uid;
+    const team = room.mode === 'team';
 
-    $('g-code').textContent = room.code + ' · ' + (room.round || 1) + '라운드';
-    $('g-opps').innerHTML = room.order.filter(u => u !== S.uid).map(u => {
-      const p = room.players[u];
-      return `<button class="opp${u === cur ? ' turn' : ''}" style="--c:${esc(p.color)}" onclick="Dubong.openPlayer('${u}')">
+    $('g-code').textContent = room.code + ' · ' + (team ? '팀전 · ' : '') + (room.round || 1) + '라운드';
+    $('g-opps').innerHTML = room.order.filter(s => s !== sid).map(s => {
+      const p = room.sides[s];
+      const off = p.members.filter(u => room.players[u] && room.players[u].online === false);
+      return `<button class="opp${s === curSid && ph !== 'first' ? ' turn' : ''}" style="--c:${esc(p.color)}" onclick="Dubong.openSide('${s}')">
         <img src="${IMG}stage${p.stage}.webp" alt="">
-        <span class="opp-t"><b>${esc(p.name)}</b><span>밀웜 ${p.coins}</span><span>성장 ${p.stage}/5</span>${p.online === false ? `<span class="off">연결 끊김${S.offSeen[u] ? ' · ' + Math.max(0, Math.ceil((FORFEIT_MS - (Date.now() - S.offSeen[u])) / 1000)) + '초' : ''}</span>` : ''}</span></button>`;
+        <span class="opp-t"><b>${esc(p.name)}</b>${team ? `<span class="mem">${p.members.map(u => `<i class="${u === roller ? 'now' : ''}">${esc(pname(room, u))}</i>`).join('')}</span>` : ''}<span>밀웜 ${p.coins}</span><span>성장 ${p.stage}/5</span>
+        ${off.map(u => `<span class="off">${esc(pname(room, u))} 연결 끊김${S.offSeen[u] ? ' · ' + Math.max(0, Math.ceil((FORFEIT_MS - (Date.now() - S.offSeen[u])) / 1000)) + '초' : ''}</span>`).join('')}</span></button>`;
     }).join('');
 
     const st = R.STAGES[me.stage];
     const next = R.STAGES[me.stage + 1];
+    const teammateTurn = team && curSid === sid && !myTurn && ph !== 'first';
     $('g-hero').innerHTML = `
       <div class="hero-img" style="--c:${esc(me.color)}"><img src="${IMG}stage${me.stage}.webp" alt="${esc(st.name)}"></div>
       <div class="hero-t">
-        <span class="muted">${esc(me.name)}의 두봉 ${myTurn ? '<b class="myturn">내 차례</b>' : ''}</span>
+        <span class="muted">${team ? esc(me.name) + ' · ' + esc(membersLabel(room, sid)) : esc(me.name) + '의 두봉'} ${myTurn && ph !== 'first' ? '<b class="myturn">내 차례</b>' : teammateTurn ? `<b class="myturn team">팀원 ${esc(pname(room, roller))} 차례</b>` : ''}</span>
         <span class="hero-name">${esc(st.name)}</span>
         ${stageBar(me.stage)}
         <span class="muted">${next ? `다음 ${esc(next.name)}까지 밀웜 ${next.cost}` : ''}</span>
-        <span class="coins">${COIN}<b>${me.coins}</b><span class="muted">밀웜</span></span>
+        <span class="coins">${COIN}<b>${me.coins}</b><span class="muted">밀웜${team ? ' (팀 공용)' : ''}</span></span>
       </div>`;
 
-    // 주사위 / 행동 패널
-    const lr = room.lastRoll;
-    const diceHtml = lr ? `<div class="dice">${lr.dice.map(dieFace).join('')}<span class="sum">= ${lr.sum}</span><span class="who">${esc(room.players[lr.uid] ? room.players[lr.uid].name : '')}</span></div>` : `<div class="dice empty">아직 주사위를 굴리지 않았어요</div>`;
+    $('g-turn').innerHTML = renderTurnBox(room, sid, myTurn, ph, roller);
+    $('g-pending').innerHTML = renderPending(room, sid, myTurn, ph);
+    $('g-village-h').textContent = team ? '우리 팀 두봉이 집 · 숫자별 수입' : '내 두봉이 집 · 숫자별 수입';
+    $('g-village').innerHTML = renderVillage(me);
+    $('g-log').innerHTML = room.log.slice(-6).reverse().map(l => `<li class="${esc(l.kind)}">${esc(l.text)}</li>`).join('');
+  }
+
+  function renderTurnBox(room, sid, myTurn, ph, roller) {
+    if (ph === 'first') {
+      const fr = room.firstRoll;
+      const iRoll = fr.contenders.includes(S.uid) && !fr.rolls[S.uid];
+      return `<div class="fr-title">순서 정하기${fr.round > 1 ? ` · 동점이라 다시 (${fr.round}번째)` : ''}</div>
+        <div class="fr-list">${fr.contenders.map(u => `<div class="fr-item${u === S.uid ? ' me' : ''}"><span>${esc(pname(room, u))}${u === S.uid ? ' (나)' : ''}</span>${fr.rolls[u] ? dieFace(fr.rolls[u], diceOf(room, u)) : '<span class="wait">굴리는 중…</span>'}</div>`).join('')}</div>
+        ${iRoll ? `<div class="acts"><button class="btn gold wide" onclick="Dubong.rollFirst()">주사위 굴리기</button></div>` : `<div class="note">${fr.contenders.includes(S.uid) ? '다른 사람을 기다리는 중…' : '동점인 사람끼리 다시 굴리는 중…'}</div>`}
+        ${isAway(room) ? `<div class="acts"><button class="btn ghost small" onclick="Dubong.skip()">안 굴린 사람 대신 굴리기</button></div>` : ''}`;
+    }
+    const lr = room.lastRoll && !room.lastRoll.first ? room.lastRoll : null;
+    const diceHtml = lr
+      ? `<div class="dice">${lr.dice.map(v => dieFace(v, diceOf(room, lr.uid))).join('')}<span class="sum">= ${lr.sum}</span><span class="who">${esc(pname(room, lr.uid))}</span></div>`
+      : `<div class="dice empty">아직 주사위를 굴리지 않았어요</div>`;
+    const curSid = R.currentSid(room);
+    const cur = room.sides[curSid];
+    const rollerName = pname(room, roller);
+    const team = room.mode === 'team';
     let actions = '';
-    const curP = room.players[cur];
-    const away = isAway(room);
     if (myTurn && ph === 'roll') {
-      actions = me.stage >= 2
+      actions = cur.stage >= 2
         ? `<div class="acts"><button class="btn" onclick="Dubong.roll(1)">주사위 1개</button><button class="btn" onclick="Dubong.roll(2)">주사위 2개</button></div>`
         : `<div class="acts"><button class="btn wide" onclick="Dubong.roll(1)">주사위 굴리기</button></div>`;
       if (room.turn.extra) actions = `<div class="note">더블 보너스! 한 번 더 굴려요</div>` + actions;
@@ -351,37 +483,35 @@
       actions = `<div class="note">비밀 편지! 아래에서 봉인할 카드를 골라주세요.</div>`;
     } else if (myTurn && ph === 'giftTarget') {
       actions = `<div class="note">선물! 선물을 받을 상대를 골라주세요.</div><div class="acts">` +
-        room.order.filter(u => u !== S.uid).map(u => `<button class="btn ghost" ${R.canGive(room.players[u]) ? '' : 'disabled'} onclick="Dubong.giftTarget('${u}')">${esc(room.players[u].name)}</button>`).join('') + `</div>`;
+        room.order.filter(s => s !== curSid).map(s => `<button class="btn ghost" ${R.canGive(room.sides[s]) ? '' : 'disabled'} onclick="Dubong.giftTarget('${s}')">${esc(room.sides[s].name)}</button>`).join('') + `</div>`;
     } else if (ph === 'gift') {
       const t = room.turn.pending.target;
-      actions = t === S.uid ? `<div class="note">${esc(curP.name)}에게 선물할 것을 골라주세요.</div>` : `<div class="note">${esc(room.players[t].name)}이(가) 선물을 고르는 중…</div>`;
+      actions = t === sid ? `<div class="note">${esc(cur.name)}에게 선물할 것을 골라 "선물하기"를 눌러주세요.${team ? ' (팀원 누구나 가능)' : ''}</div>` : `<div class="note">${esc(room.sides[t].name)}이(가) 선물을 고르는 중…</div>`;
     } else {
       const what = { roll: '주사위를 굴리는 중', buy: '가게를 보는 중', letter: '봉인할 카드를 고르는 중', giftTarget: '선물 받을 상대를 고르는 중' }[ph] || '';
-      actions = `<div class="note">${esc(curP.name)}의 차례 · ${what}…</div>`;
+      actions = `<div class="note">${curSid === sid && team ? '팀원 ' : ''}${esc(rollerName)}${team && curSid !== sid ? '(' + esc(cur.name) + ')' : ''}의 차례 · ${what}…</div>`;
     }
-    if (away && !(myTurn && ph !== 'gift')) {
-      const who = ph === 'gift' ? room.players[room.turn.pending.target].name : curP.name;
-      if (!(ph === 'gift' && room.turn.pending.target === S.uid))
-        actions += `<div class="acts"><button class="btn ghost small" onclick="Dubong.skip()">${esc(who)} 자리 비움 · 대신 진행</button></div>`;
+    if (isAway(room) && !(myTurn && ph !== 'gift') && !(ph === 'gift' && room.turn.pending.target === sid)) {
+      const who = ph === 'gift' ? room.sides[room.turn.pending.target].name : rollerName;
+      actions += `<div class="acts"><button class="btn ghost small" onclick="Dubong.skip()">${esc(who)} 자리 비움 · 대신 진행</button></div>`;
     }
-    $('g-turn').innerHTML = diceHtml + actions;
-
-    // 특수카드 선택 패널
-    $('g-pending').innerHTML = renderPending(room, myTurn, ph);
-
-    // 내 마을(숫자별)
-    $('g-village').innerHTML = renderVillage(me);
-    $('g-log').innerHTML = room.log.slice(-6).reverse().map(l => `<li class="${esc(l.kind)}">${esc(l.text)}</li>`).join('');
+    return diceHtml + actions;
   }
 
   function isAway(room) {
     const ph = room.turn.phase;
-    const who = ph === 'gift' ? room.turn.pending.target : R.currentUid(room);
-    const p = room.players[who];
-    return !!p && (p.online === false || Date.now() - (room.updatedAt || 0) > AWAY_MS);
+    const idle = Date.now() - (room.updatedAt || 0) > AWAY_MS;
+    if (ph === 'first') {
+      const fr = room.firstRoll;
+      return fr.contenders.some(u => !fr.rolls[u] && (idle || (room.players[u] && room.players[u].online === false)));
+    }
+    if (ph === 'gift') {
+      const t = room.sides[room.turn.pending.target];
+      return idle || t.members.every(u => room.players[u] && room.players[u].online === false);
+    }
+    const p = room.players[R.currentUid(room)];
+    return !!p && (p.online === false || idle);
   }
-
-  function diceLabel(id) { const d = R.CARDS[id].dice; return d.length > 1 ? d[0] + '–' + d[d.length - 1] : String(d[0]); }
 
   function cardChip(id, n, sealed) {
     const c = R.CARDS[id];
@@ -392,53 +522,67 @@
     let h = '';
     for (let n = 1; n <= 12; n++) {
       const ids = R.CARD_ORDER.filter(id => p.cards[id] && R.CARDS[id].dice.includes(n));
-      const hit = S.room.lastRoll && S.room.lastRoll.sum === n;
+      const lr = S.room.lastRoll;
+      const hit = lr && !lr.first && lr.sum === n;
       h += `<div class="cell${ids.length ? ' has' : ''}${hit ? ' hit' : ''}"><span class="num">${n}</span>${ids.map(id => cardChip(id, p.cards[id], R.sealedCount(p, id))).join('')}</div>`;
     }
     return h;
   }
 
-  function renderPending(room, myTurn, ph) {
+  function pickTile(id, onclick, sub, on) {
+    const c = R.CARDS[id];
+    return `<button class="pick${on ? ' on' : ''}" style="--c:${TYPE_COLOR[c.type]}" onclick="${onclick}"><i class="pnum">${diceLabel(id)}</i><img src="${IMG}${id}.webp" alt=""><span>${esc(c.name)}</span><small>${sub}</small></button>`;
+  }
+
+  function renderPending(room, sid, myTurn, ph) {
     if (myTurn && ph === 'letter') {
       const L = S.letter;
-      const targets = room.order.filter(u => u !== S.uid && R.sealableCards(room.players[u]).length);
+      const curSid = R.currentSid(room);
+      const targets = room.order.filter(s => s !== curSid && R.sealableCards(room.sides[s]).length);
       if (!L.target && targets.length === 1) L.target = targets[0];
       let h = `<div class="panel"><div class="panel-h">비밀 편지 · 봉인할 상대</div><div class="acts">` +
-        targets.map(u => `<button class="btn ${L.target === u ? '' : 'ghost'} small" onclick="Dubong.letterTarget('${u}')">${esc(room.players[u].name)}</button>`).join('') + `</div>`;
+        targets.map(s => `<button class="btn ${L.target === s ? '' : 'ghost'} small" onclick="Dubong.letterTarget('${s}')">${esc(room.sides[s].name)}</button>`).join('') + `</div>`;
       if (L.target) {
-        const t = room.players[L.target];
+        const t = room.sides[L.target];
         const avail = R.sealableCards(t);
         const total = avail.reduce((a, id) => a + R.activeCount(t, id), 0);
         const need = Math.min(2, total);
         h += `<div class="panel-h">카드 ${need}장 고르기 (같은 카드 2장도 가능)</div><div class="pick-grid">` +
-          avail.map(id => {
-            const picked = L.picks.filter(x => x === id).length;
-            return `<button class="pick${picked ? ' on' : ''}" style="--c:${TYPE_COLOR[R.CARDS[id].type]}" onclick="Dubong.letterPick('${id}')"><i class="pnum">${diceLabel(id)}</i><img src="${IMG}${id}.webp" alt=""><span>${esc(R.CARDS[id].name)}</span><small>봉인 가능 ${R.activeCount(t, id)}장${picked ? ` · 선택 ${picked}` : ''}</small></button>`;
-          }).join('') + `</div><div class="acts"><button class="btn ghost small" onclick="Dubong.letterReset()">다시 고르기</button><button class="btn wide" ${L.picks.length === need ? '' : 'disabled'} onclick="Dubong.letterSend()">봉인하기</button></div>`;
+          avail.map(id => { const picked = L.picks.filter(x => x === id).length; return pickTile(id, `Dubong.letterPick('${id}')`, `봉인 가능 ${R.activeCount(t, id)}장${picked ? ` · 선택 ${picked}` : ''}`, picked); }).join('') +
+          `</div><div class="acts"><button class="btn ghost small" onclick="Dubong.letterReset()">다시 고르기</button><button class="btn wide" ${L.picks.length === need ? '' : 'disabled'} onclick="Dubong.letterSend()">봉인하기</button></div>`;
       }
       return h + '</div>';
     }
-    if (ph === 'gift' && room.turn.pending.target === S.uid) {
-      const me = room.players[S.uid];
+    if (ph === 'gift' && room.turn.pending.target === sid) {
+      const me = room.sides[sid];
       const ids = R.CARD_ORDER.filter(id => me.cards[id] && R.CARDS[id].type !== 'purple');
       const half = Math.floor(me.coins / 2);
+      const G = S.gift;
+      const sel = G ? (G.kind === 'coins' ? `밀웜 ${half}개` : R.CARDS[G.id].name + ' 1장') : '';
       return `<div class="panel"><div class="panel-h">선물 고르기 · 카드 1장 또는 밀웜 절반</div>
-        ${me.coins >= 10 ? `<div class="acts"><button class="btn gold wide" onclick="Dubong.giftCoins()">밀웜 ${half}개 주기 (가진 ${me.coins}개의 절반)</button></div>` : `<div class="muted small">밀웜이 10개 미만이라 카드로만 줄 수 있어요.</div>`}
-        <div class="pick-grid">${ids.map(id => `<button class="pick" style="--c:${TYPE_COLOR[R.CARDS[id].type]}" onclick="Dubong.giftCard('${id}')"><i class="pnum">${diceLabel(id)}</i><img src="${IMG}${id}.webp" alt=""><span>${esc(R.CARDS[id].name)}</span><small>보유 ${me.cards[id]}장 · 비용 ${R.CARDS[id].cost}</small></button>`).join('')}</div></div>`;
+        <div class="pick-grid">
+          ${me.coins >= 10 ? `<button class="pick coins${G && G.kind === 'coins' ? ' on' : ''}" onclick="Dubong.giftPick('coins')">${COIN}<span>밀웜 ${half}개</span><small>가진 ${me.coins}개의 절반</small></button>` : ''}
+          ${ids.map(id => pickTile(id, `Dubong.giftPick('${id}')`, `보유 ${me.cards[id]}장 · 비용 ${R.CARDS[id].cost}`, G && G.kind === 'card' && G.id === id)).join('')}
+        </div>
+        ${me.coins < 10 ? '<div class="muted small">밀웜이 10개 미만이라 카드로만 줄 수 있어요.</div>' : ''}
+        <div class="acts"><button class="btn gold wide" ${G ? '' : 'disabled'} onclick="Dubong.giftSend()">${G ? esc(sel) + ' 선물하기' : '선물할 것을 골라주세요'}</button></div></div>`;
     }
     return '';
   }
 
   function renderEnd() {
     const room = S.room;
-    const w = room.players[room.winner];
-    const left = (room.left || []).filter(u => room.players[u]);
-    const ranked = room.order.slice().sort((a, b) => (room.players[b].stage - room.players[a].stage) || (room.players[b].coins - room.players[a].coins)).concat(left);
+    const w = room.sides[room.winner];
+    const ranked = room.order.slice().sort((a, b) => (room.sides[b].stage - room.sides[a].stage) || (room.sides[b].coins - room.sides[a].coins));
+    const goneSides = Object.keys(room.sides).filter(s => !room.order.includes(s));
     const byDc = room.endReason === 'disconnect';
-    $('end-winner').innerHTML = w ? `<img src="${IMG}stage${byDc ? w.stage : 5}.webp" alt=""><div class="end-name">${esc(w.name)}${room.winner === S.uid ? ' (나)' : ''} 승리!</div><div class="muted light">${byDc ? '상대의 연결이 끊겨 게임이 끝났어요' : (room.round || 1) + '라운드 만에 대장 두봉 탄생'}</div>` : '';
-    $('end-rank').innerHTML = ranked.map((u, i) => {
-      const p = room.players[u];
-      return `<div class="row-player${i === 0 ? ' first' : ''}"><span class="rank">${i + 1}</span><img src="${IMG}stage${p.stage}.webp" alt=""><span class="grow"><b>${esc(p.name)}</b><br><span class="muted">${esc(R.STAGES[p.stage].name)} · 성장 ${p.stage}/5</span></span><span class="muted">밀웜 ${p.coins}</span></div>`;
+    const ours = room.winner === mySid();
+    $('end-winner').innerHTML = w ? `<img src="${IMG}stage${byDc ? w.stage : 5}.webp" alt=""><div class="end-name">${esc(w.name)}${ours ? (room.mode === 'team' ? ' (우리 팀)' : ' (나)') : ''} 승리!</div>
+      ${room.mode === 'team' ? `<div class="muted light">${esc(membersLabel(room, room.winner))}</div>` : ''}
+      <div class="muted light">${byDc ? '상대의 연결이 끊겨 게임이 끝났어요' : (room.round || 1) + '라운드 만에 대장 두봉 탄생'}</div>` : '';
+    $('end-rank').innerHTML = ranked.concat(goneSides).map((s, i) => {
+      const p = room.sides[s];
+      return `<div class="row-player${i === 0 ? ' first' : ''}"><span class="rank">${i + 1}</span><img src="${IMG}stage${p.stage}.webp" alt=""><span class="grow"><b>${esc(p.name)}</b>${room.mode === 'team' ? `<br><span class="muted">${esc(membersLabel(room, s))}</span>` : ''}<br><span class="muted">${esc(R.STAGES[p.stage].name)} · 성장 ${p.stage}/5${goneSides.includes(s) ? ' · 연결 끊김' : ''}</span></span><span class="muted">밀웜 ${p.coins}</span></div>`;
     }).join('');
     $('btn-again').style.display = room.hostUid === S.uid ? '' : 'none';
     $('end-wait').style.display = room.hostUid === S.uid ? 'none' : '';
@@ -449,56 +593,66 @@
     const room = S.room;
     if (!S.sheet || !room || room.status !== 'playing') { sh.classList.remove('show'); return; }
     sh.classList.add('show');
+    const sid = mySid();
     if (S.sheet === 'shop') {
-      const me = room.players[S.uid];
+      const me = room.sides[sid];
       const canAct = R.currentUid(room) === S.uid && room.turn.phase === 'buy';
       const next = R.STAGES[me.stage + 1];
       const lvWhy = R.canLevelUp(room, S.uid);
       let h = `<div class="sheet-h"><h2>간식 가게</h2><span class="coins">${COIN}<b>${me.coins}</b></span><button class="x" aria-label="닫기" onclick="Dubong.closeSheet()">×</button></div>`;
       if (next) h += `<div class="lvrow"><img src="${IMG}stage${me.stage + 1}.webp" alt=""><div class="grow"><span class="muted">다음 성장</span><b>${esc(next.name)}</b><span class="muted">${esc(next.ability)}</span></div>
-        <button class="btn gold" ${canAct && !lvWhy ? '' : 'disabled'} onclick="Dubong.levelUp()">${lvWhy && me.coins < next.cost ? `${next.cost} · ${next.cost - me.coins} 부족` : `성장 ${next.cost}`}</button></div>`;
+        <button class="btn gold" ${canAct && !lvWhy ? '' : 'disabled'} onclick="Dubong.levelUp()">${me.coins < next.cost ? `${next.cost} · ${next.cost - me.coins} 부족` : `성장 ${next.cost}`}</button></div>`;
       h += `<div class="shop-list">` + R.CARD_ORDER.map(id => {
         const c = R.CARDS[id];
         const why = R.canBuy(room, S.uid, id);
         const left = room.market[id] || 0;
         return `<div class="shop-row${why ? ' dim' : ''}">
-          <div class="thumb" style="--c:${TYPE_COLOR[c.type]}"><img src="${IMG}${id}.webp" alt=""><span>${c.dice.length > 1 ? c.dice[0] + '–' + c.dice[c.dice.length - 1] : c.dice[0]}</span></div>
+          <div class="thumb" style="--c:${TYPE_COLOR[c.type]}"><img src="${IMG}${id}.webp" alt=""><span>${diceLabel(id)}</span></div>
           <div class="grow"><b>${esc(c.name)}</b> <span class="tag" style="--c:${TYPE_COLOR[c.type]}">${TYPE_LABEL[c.type]}</span><br><span class="muted">${esc(c.text)}</span><br><span class="muted small">보유 ${me.cards[id] || 0} · 남은 ${left}${c.tags.length ? ' · #' + c.tags.join(' #') : ''}</span></div>
           <button class="btn small" ${canAct && !why ? '' : 'disabled'} title="${esc(why || '')}" onclick="Dubong.buy('${id}')">${c.cost}</button></div>`;
       }).join('') + `</div>`;
-      if (!canAct) h += `<div class="muted small center">내 차례에 주사위를 굴린 뒤 살 수 있어요.</div>`;
+      if (!canAct) h += `<div class="muted small center">${room.mode === 'team' ? '우리 팀 차례에 주사위를 굴린 사람이 살 수 있어요.' : '내 차례에 주사위를 굴린 뒤 살 수 있어요.'}</div>`;
       sh.querySelector('.sheet-body').innerHTML = h;
-    } else if (S.sheet.player) {
-      const p = room.players[S.sheet.player];
+    } else if (S.sheet.side) {
+      const p = room.sides[S.sheet.side];
+      if (!p) { S.sheet = null; sh.classList.remove('show'); return; }
       sh.querySelector('.sheet-body').innerHTML = `<div class="sheet-h"><h2>${esc(p.name)}의 두봉이 집</h2><button class="x" aria-label="닫기" onclick="Dubong.closeSheet()">×</button></div>
-        <div class="lvrow"><img src="${IMG}stage${p.stage}.webp" alt=""><div class="grow"><b>${esc(R.STAGES[p.stage].name)}</b>${stageBar(p.stage)}<span class="muted">밀웜 ${p.coins}${p.special ? ' · 특수: ' + esc(R.CARDS[p.special].name) : ''}</span></div></div>
+        <div class="lvrow"><img src="${IMG}stage${p.stage}.webp" alt=""><div class="grow"><b>${esc(R.STAGES[p.stage].name)}</b>${room.mode === 'team' ? `<span class="muted">${esc(membersLabel(room, S.sheet.side))}</span>` : ''}${stageBar(p.stage)}<span class="muted">밀웜 ${p.coins}${p.special ? ' · 특수: ' + esc(R.CARDS[p.special].name) : ''}</span></div></div>
         <div class="village">${renderVillage(p)}</div>`;
     }
   }
 
   /* ---------- 공개 함수 (버튼에서 호출) ---------- */
+  function lobbyTx(fn) {
+    Store.tx(S.code, cur => { if (!cur) return null; const r = R.normalize(cur); fn(r); r.updatedAt = Date.now(); return r; })
+      .catch(e => toast(e instanceof R.RuleError ? e.message : '바꾸지 못했어요.', 'err'));
+  }
   window.Dubong = {
-    pickColor(c) { S.color = c; renderEntry(); },
+    pickDice(c) { S.dice = c; localStorage.setItem('dubong_dice', c); renderEntry(); },
+    lobbyDice(c) { S.dice = c; localStorage.setItem('dubong_dice', c); lobbyTx(r => R.setProfile(r, S.uid, { dice: c })); },
+    mode(m) { lobbyTx(r => R.setMode(r, S.uid, m)); },
+    team(t) { lobbyTx(r => R.setProfile(r, S.uid, { team: t })); },
     create: createRoom,
     join() { joinRoom($('in-code').value); },
-    leave() { if (S.room && S.room.status === 'playing' && !confirm('게임 중에 나가면 다른 사람이 대신 진행해요. 나갈까요?')) return; leave(); },
+    leave() { if (S.room && S.room.status === 'playing' && !confirm('게임 중에 나가면 20초 뒤 기권 처리돼요. 나갈까요?')) return; leave(); },
     copyCode() {
       const url = location.origin + location.pathname + '?room=' + S.code;
       (navigator.share ? navigator.share({ title: '두봉이 키우기', text: '방 코드 ' + S.code, url }) : navigator.clipboard.writeText(url).then(() => toast('초대 링크를 복사했어요.', 'good'))).catch(() => {});
     },
     start() { act(r => R.startGame(r, S.uid)); },
     again() { act(r => R.backToLobby(r, S.uid)); },
+    rollFirst() { act(r => R.rollFirst(r, S.uid)); },
     roll(n) { act(r => R.roll(r, S.uid, n)); },
     pass() { S.sheet = null; act(r => R.pass(r, S.uid)); },
     buy(id) { S.sheet = null; act(r => R.buy(r, S.uid, id)); },
     levelUp() { S.sheet = null; act(r => R.levelUp(r, S.uid)); },
     skip() { act(r => R.skipAway(r, S.uid)); },
-    giftTarget(u) { act(r => R.chooseGiftTarget(r, S.uid, u)); },
-    giftCoins() { act(r => R.respondGift(r, S.uid, { kind: 'coins' })); },
-    giftCard(id) { if (confirm(R.CARDS[id].name + '을(를) 선물할까요?')) act(r => R.respondGift(r, S.uid, { kind: 'card', id })); },
-    letterTarget(u) { S.letter = { target: u, picks: [] }; render(); },
+    giftTarget(s) { act(r => R.chooseGiftTarget(r, S.uid, s)); },
+    giftPick(x) { S.gift = x === 'coins' ? { kind: 'coins' } : { kind: 'card', id: x }; render(); },
+    giftSend() { const G = S.gift; if (G) act(r => R.respondGift(r, S.uid, G)); },
+    letterTarget(s) { S.letter = { target: s, picks: [] }; render(); },
     letterPick(id) {
-      const L = S.letter, t = S.room.players[L.target];
+      const L = S.letter, t = S.room.sides[L.target];
       const total = R.sealableCards(t).reduce((a, x) => a + R.activeCount(t, x), 0);
       const need = Math.min(2, total);
       if (L.picks.length >= need) L.picks = [];
@@ -508,9 +662,9 @@
     letterReset() { S.letter.picks = []; render(); },
     letterSend() { const L = S.letter; act(r => R.chooseLetter(r, S.uid, L.target, L.picks.slice())); },
     openShop() { S.sheet = 'shop'; render(); },
-    openPlayer(u) { S.sheet = { player: u }; render(); },
+    openSide(s) { S.sheet = { side: s }; render(); },
     closeSheet() { S.sheet = null; render(); },
-    closeLevelUp() { $('levelup').classList.remove('show'); }
+    overlayNext() { Overlay.next(); }
   };
 
   /* ---------- 시작 ---------- */
@@ -521,7 +675,6 @@
     const code = q.get('room') || localStorage.getItem('dubong_lastRoom');
     render();
     if (code && /^\d{4}$/.test(code)) {
-      // 이미 참가한 방이면 바로 복귀, 처음 보는 방이면 코드만 채워둠
       Store.get(code).then(room => {
         if (room && room.players && room.players[uid]) enterRoom(code);
         else { $('in-code').value = code; localStorage.removeItem('dubong_lastRoom'); }
@@ -530,14 +683,15 @@
   }).catch(e => { console.error(e); toast('로그인에 실패했어요. 새로고침 해주세요.', 'err'); });
   setInterval(() => { if (S.room && S.room.status === 'playing') render(); }, 15000);
 
-  // 상대가 FORFEIT_MS 동안 계속 연결 끊김이면 게임에서 제외 (2인이면 내가 승리)
+  // 다른 참가자가 FORFEIT_MS 동안 계속 연결 끊김이면 게임에서 제외 (팀원이 남으면 팀은 계속)
   setInterval(() => {
     const room = S.room;
-    if (!room || room.status !== 'playing' || !room.players[S.uid]) { S.offSeen = {}; return; }
+    if (!room || room.status !== 'playing' || !mySid()) { S.offSeen = {}; return; }
     let changed = false;
-    room.order.forEach(u => {
+    const active = [].concat(...room.order.map(s => room.sides[s].members));
+    active.forEach(u => {
       if (u === S.uid) return;
-      const off = room.players[u].online === false;
+      const off = room.players[u] && room.players[u].online === false;
       if (off && !S.offSeen[u]) { S.offSeen[u] = Date.now(); changed = true; }
       if (!off && S.offSeen[u]) { delete S.offSeen[u]; changed = true; }
       if (off && Date.now() - S.offSeen[u] > FORFEIT_MS) {
