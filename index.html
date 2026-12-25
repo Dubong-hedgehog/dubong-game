@@ -10,11 +10,19 @@
 <link rel="apple-touch-icon" href="img/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
-<script>window.DUBONG_MOCK = new URLSearchParams(location.search).get('mock') === '1';</script>
+<script>
+/* 카톡·인스타 등 앱 안 브라우저면 크롬/사파리로 다시 열기 (앱 안 브라우저는 옛 파일을 붙잡고 있거나 일부 기능이 막혀 있음) */
+(function () {
+  var ua = navigator.userAgent || '', url = location.href;
+  window.DUBONG_INAPP = /KAKAOTALK|Instagram|FBAN|FBAV|Line\/|NAVER\(inapp|DaumApps|everytimeApp|; wv\)/i.test(ua);
+  if (/KAKAOTALK/i.test(ua) && !/[?&]inapp=1/.test(url)) location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(url);
+})();
+window.DUBONG_MOCK = new URLSearchParams(location.search).get('mock') === '1';
+</script>
 <script src="https://www.gstatic.com/firebasejs/12.17.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.17.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.17.1/firebase-database-compat.js"></script>
-<script src="firebase-config.js"></script>
+<script src="firebase-config.js?v=20261225b"></script>
 <style>
 :root { --bg:#F7F0E3; --card:#FFFCF6; --line:#EADFCB; --ink:#2E241C; --muted:#5F5245; --brown:#7A4E2D; --brown2:#93633F; --green:#2F6B3A; --gold:#F2C94C; }
 * { box-sizing: border-box; }
@@ -232,6 +240,10 @@ body.rolled .die { animation: shake .45s ease; }
 
 .setup { margin: 12px 16px 0; padding: 12px 14px; border-radius: 14px; background: #FFF1C2; border: 1.5px solid #E6C873; font-size: 13px; line-height: 1.6; }
 .setup a { color: var(--brown); font-weight: 700; }
+.inapp { margin: 10px 12px 0; padding: 12px 14px; border-radius: 14px; background: #FFF1C2; border: 1.5px solid #E6C873; font-size: 13px; line-height: 1.5; display: flex; flex-direction: column; gap: 4px; }
+.inapp[hidden] { display: none; }
+.inapp-btns { display: flex; gap: 8px; margin-top: 6px; }
+.inapp-btns .btn { flex: 1; display: flex; align-items: center; justify-content: center; text-decoration: none; }
 .toasts { position: fixed; top: 12px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; z-index: 40; pointer-events: none; }
 .toast { background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 14px; font-weight: 500; transition: opacity .3s, transform .3s; }
 .toast.good { background: var(--green); }
@@ -241,6 +253,20 @@ body.rolled .die { animation: shake .45s ease; }
 </head>
 <body>
 <div class="toasts" id="toasts"></div>
+<div class="inapp" id="inapp" hidden>
+  <b>앱 안 브라우저에서는 주사위 연출·소리가 안 나올 수 있어요.</b>
+  <span>크롬(아이폰은 사파리)에서 열어주세요.</span>
+  <div class="inapp-btns"><a class="btn small gold" id="inapp-open" href="#">크롬으로 열기</a><button class="btn small ghost" onclick="document.getElementById('inapp').hidden=true">그냥 할게요</button></div>
+</div>
+<script>
+if (window.DUBONG_INAPP) {
+  var box = document.getElementById('inapp'), a = document.getElementById('inapp-open'), u = location.href;
+  box.hidden = false;
+  if (/android/i.test(navigator.userAgent)) a.href = 'intent://' + u.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;end';
+  else if (/KAKAOTALK/i.test(navigator.userAgent)) a.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(u);
+  else { a.textContent = '주소 복사'; a.onclick = function (e) { e.preventDefault(); navigator.clipboard && navigator.clipboard.writeText(u); a.textContent = '복사됨! 사파리에 붙여넣기'; }; }
+}
+</script>
 
 <!-- 입장 -->
 <section class="screen" id="scr-entry">
@@ -314,8 +340,8 @@ body.rolled .die { animation: shake .45s ease; }
 <div class="sheet" id="sheet" onclick="if(event.target===this)Dubong.closeSheet()"><div class="sheet-body"></div></div>
 <div class="overlay" id="overlay"></div>
 
-<script src="js/sound.js"></script>
-<script src="js/rules.js"></script>
-<script src="js/game.js"></script>
+<script src="js/sound.js?v=20261225b"></script>
+<script src="js/rules.js?v=20261225b"></script>
+<script src="js/game.js?v=20261225b"></script>
 </body>
 </html>
