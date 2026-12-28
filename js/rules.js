@@ -16,13 +16,17 @@
     farm:     { name: '밀웜 농장',   type: 'green',  dice: [7],      cost: 5,  tags: [],       perCard: 'worm', mult: 3, text: '내 지렁이 굴 1장당 밀웜 3' },
     bath:     { name: '목욕통',      type: 'green',  dice: [8],      cost: 3,  tags: [],       perTag: '물가',  mult: 3, text: '내 #물가 카드 1장당 밀웜 3' },
     pantry:   { name: '열매 저장고', type: 'green',  dice: [11, 12], cost: 2,  tags: [],       perTag: '숲',    mult: 2, text: '내 #숲 카드 1장당 밀웜 2' },
+    oven:     { name: '쿠키 오븐',   type: 'green',  dice: [8],      cost: 5,  tags: [],       perTag: '간식',  mult: 3, text: '내 #간식 카드 1장당 밀웜 3' },
+    mouse:    { name: '꼬마 들쥐',   type: 'red',    dice: [2],      cost: 1,  tags: ['장난'], steal: 1, text: '굴린 사람에게서 밀웜 1' },
+    crow:     { name: '까마귀',      type: 'red',    dice: [4],      cost: 3,  tags: ['장난'], steal: 1, richSteal: 3, richMin: 10, text: '굴린 사람의 밀웜이 10개 이상이면 3, 아니면 1' },
+    squirrel: { name: '청설모 패거리', type: 'red',  dice: [8],      cost: 3,  tags: ['장난'], steal: 2, text: '굴린 사람에게서 밀웜 2' },
     raccoon:  { name: '너구리 친구', type: 'red',    dice: [3],      cost: 2,  tags: ['장난'], steal: 1, text: '굴린 사람에게서 밀웜 1' },
     magpie:   { name: '까치 도둑',   type: 'red',    dice: [9, 10],  cost: 3,  tags: ['장난'], steal: 2, text: '굴린 사람에게서 밀웜 2' },
     festival: { name: '두봉 축제',   type: 'purple', dice: [6],      cost: 8,  tags: [], text: '2인: 상대에게서 밀웜 5 · 3~4인: 모두에게서 2씩' },
     letter:   { name: '비밀 편지',   type: 'purple', dice: [6],      cost: 12, tags: [], text: '상대 카드 2장을 상대 차례 2번 동안 봉인' },
     gift:     { name: '선물',        type: 'purple', dice: [6],      cost: 15, tags: [], text: '상대가 카드 1장 또는 밀웜 절반(10개 이상일 때)을 골라서 줌' }
   };
-  const CARD_ORDER = ['leaf', 'worm', 'basket', 'raccoon', 'ball', 'moss', 'festival', 'letter', 'gift', 'farm', 'bath', 'stream', 'magpie', 'berry', 'pantry'];
+  const CARD_ORDER = ['leaf', 'worm', 'mouse', 'basket', 'raccoon', 'crow', 'ball', 'moss', 'festival', 'letter', 'gift', 'farm', 'oven', 'bath', 'squirrel', 'stream', 'magpie', 'berry', 'pantry'];
   const STAGES = [
     null,
     { name: '아기 두봉', cost: 0,  ability: '' },
@@ -52,7 +56,7 @@
   const TEAMS = { A: { name: '주황팀', color: '#C4501F' }, B: { name: '파랑팀', color: '#2F6FDB' } };
   const START_COINS = 3;
   const START_CARDS = { leaf: 1, basket: 1 };
-  const SUPPLY_BY_SIDES = { 2: 4, 3: 5, 4: 6 };      // 일반 카드 종류별 수량 (보드 수 기준)
+  const SUPPLY_BY_SIDES = { 2: 3, 3: 4, 4: 5 };      // 일반 카드 종류별 수량 (보드 수 기준)
   const SPECIAL_BY_SIDES = { 2: 1, 3: 2, 4: 2 };     // 특수 카드 종류별 수량
   const SEAL_TURNS = 2;
   const MAX_PLAYERS = 4;
@@ -347,7 +351,8 @@
         const cnt = activeCount(op, id);
         if (!cnt) continue;
         const extra = (iAmRichest && has(op, 'sniper')) ? cnt : 0;
-        const paid = transfer(room, mySid, os, cnt * c.steal + extra);
+        const per = (c.richSteal && me.coins >= c.richMin) ? c.richSteal : c.steal;
+        const paid = transfer(room, mySid, os, cnt * per + extra);
         add(os, paid); add(mySid, -paid);
         const note = extra ? ` (1등 저격 +${extra})` : '';
         lines.push(paid > 0 ? `${op.name}의 ${c.name}: ${me.name}에게서 밀웜 ${paid}${note}` : `${op.name}의 ${c.name} 발동 → ${me.name}의 밀웜이 0이라 못 가져감`);
