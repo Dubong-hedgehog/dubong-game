@@ -12,7 +12,13 @@
     stream:   { name: '개울가',      type: 'blue',   dice: [9],      cost: 6,  tags: ['물가'], gain: 5, text: '누구 차례든 밀웜 5' },
     berry:    { name: '딸기 덤불',   type: 'blue',   dice: [10],     cost: 3,  tags: ['숲'],   gain: 3, text: '누구 차례든 밀웜 3' },
     basket:   { name: '간식 바구니', type: 'green',  dice: [2, 3],   cost: 1,  tags: ['간식'], gain: 1, text: '내 차례에 밀웜 1' },
-    ball:     { name: '장난감 공',   type: 'green',  dice: [4],      cost: 2,  tags: [],       gain: 2, text: '내 차례에 밀웜 2' },
+    pond:     { name: '연못',        type: 'blue',   dice: [3],      cost: 2,  tags: ['물가'], gain: 1, text: '누구 차례든 밀웜 1' },
+    swing:    { name: '그네',        type: 'blue',   dice: [5],      cost: 2,  tags: ['놀이'], gain: 1, text: '누구 차례든 밀웜 1' },
+    slide:    { name: '미끄럼틀',    type: 'blue',   dice: [7],      cost: 3,  tags: ['놀이'], gain: 2, text: '누구 차례든 밀웜 2' },
+    apple:    { name: '사과나무',    type: 'blue',   dice: [7],      cost: 3,  tags: ['간식'], gain: 2, text: '누구 차례든 밀웜 2' },
+    ball:     { name: '장난감 공',   type: 'green',  dice: [4],      cost: 2,  tags: ['놀이'], gain: 2, text: '내 차례에 밀웜 2' },
+    playground: { name: '놀이터',    type: 'green',  dice: [9],      cost: 5,  tags: [],       perTag: '놀이',  mult: 2, text: '내 #놀이 카드 1장당 밀웜 2' },
+    hive:     { name: '벌집',        type: 'green',  dice: [10],     cost: 6,  tags: [],       perTagAll: '간식', mult: 1, text: '게임 전체의 #간식 카드 1장당 밀웜 1' },
     farm:     { name: '밀웜 농장',   type: 'green',  dice: [7],      cost: 5,  tags: [],       perCard: 'worm', mult: 3, text: '내 지렁이 굴 1장당 밀웜 3' },
     bath:     { name: '목욕통',      type: 'green',  dice: [8],      cost: 3,  tags: [],       perTag: '물가',  mult: 3, text: '내 #물가 카드 1장당 밀웜 3' },
     pantry:   { name: '열매 저장고', type: 'green',  dice: [11, 12], cost: 2,  tags: [],       perTag: '숲',    mult: 2, text: '내 #숲 카드 1장당 밀웜 2' },
@@ -22,11 +28,18 @@
     squirrel: { name: '청설모 패거리', type: 'red',  dice: [8],      cost: 3,  tags: ['장난'], steal: 2, text: '굴린 사람에게서 밀웜 2' },
     raccoon:  { name: '너구리 친구', type: 'red',    dice: [3],      cost: 2,  tags: ['장난'], steal: 1, text: '굴린 사람에게서 밀웜 1' },
     magpie:   { name: '까치 도둑',   type: 'red',    dice: [9, 10],  cost: 3,  tags: ['장난'], steal: 2, text: '굴린 사람에게서 밀웜 2' },
+    fox:      { name: '여우',        type: 'red',    dice: [5],      cost: 3,  tags: ['장난'], steal: 1, foxSteal: 3, text: '굴린 사람이 나보다 성장 단계가 높으면 3, 아니면 1' },
+    otter:    { name: '수달',        type: 'red',    dice: [12],     cost: 3,  tags: ['장난'], stealPerTag: '물가', stealMax: 4, text: '굴린 사람의 #물가 카드 1장당 1 (최대 4)' },
+    cat:      { name: '들고양이',    type: 'red',    dice: [9],      cost: 3,  tags: ['장난'], stealPerTag: '간식', stealMax: 4, text: '굴린 사람의 #간식 카드 1장당 1 (최대 4)' },
+    mole:     { name: '두더지',      type: 'red',    dice: [11, 12], cost: 4,  tags: ['장난'], seal: 1, text: '굴린 사람의 카드를 두더지 1장당 1장 봉인 (그 사람 다음 차례까지)' },
     festival: { name: '두봉 축제',   type: 'purple', dice: [6],      cost: 8,  tags: [], text: '2인: 상대에게서 밀웜 5 · 3~4인: 모두에게서 2씩' },
     letter:   { name: '비밀 편지',   type: 'purple', dice: [6],      cost: 12, tags: [], text: '상대 카드 2장을 상대 차례 2번 동안 봉인' },
-    gift:     { name: '선물',        type: 'purple', dice: [6],      cost: 15, tags: [], text: '상대가 카드 1장 또는 밀웜 절반(10개 이상일 때)을 골라서 줌' }
+    gift:     { name: '선물',        type: 'purple', dice: [6],      cost: 15, tags: [], text: '상대가 카드 1장 또는 밀웜 절반(10개 이상일 때)을 골라서 줌' },
+    move:     { name: '이사',        type: 'purple', dice: [6],      cost: 10, tags: [], text: '내 카드 1장과 상대 카드 1장을 맞바꿈 (특수 카드 제외)' },
+    shower:   { name: '소나기',      type: 'purple', dice: [6],      cost: 10, tags: [], text: '골라서 발동: 내 #물가 효과 1.5배 (내 차례 2번) 또는 상대 #숲 카드 무효 (상대 차례 2번)' }
   };
-  const CARD_ORDER = ['leaf', 'worm', 'mouse', 'basket', 'raccoon', 'crow', 'ball', 'moss', 'festival', 'letter', 'gift', 'farm', 'oven', 'bath', 'squirrel', 'stream', 'magpie', 'berry', 'pantry'];
+  const CARD_ORDER = ['leaf', 'worm', 'mouse', 'basket', 'pond', 'raccoon', 'crow', 'ball', 'moss', 'swing', 'fox', 'festival', 'letter', 'gift', 'move', 'shower', 'farm', 'slide', 'apple', 'oven', 'bath', 'squirrel', 'stream', 'playground', 'cat', 'magpie', 'berry', 'hive', 'pantry', 'mole', 'otter'];
+  const FOREST_SYNERGY = ['pantry', 'farm'];   // 소나기 가뭄에 같이 멈추는 #숲 시너지 카드
   const STAGES = [
     null,
     { name: '아기 두봉', cost: 0,  ability: '' },
@@ -44,12 +57,41 @@
     share:   { name: '나눔 잔치',   icon: '🥣', text: '고르는 즉시 모두의 밀웜을 모아 똑같이 나눠요. 모자라면 은행이 채워줘요 (1회)' },
     reroll:  { name: '다시 굴리기', icon: '🔄', text: '굴린 뒤 다시 굴릴 수 있어요. 쓰면 내 차례 3번 뒤에 다시 쓸 수 있어요' },
     raid:    { name: '가시 습격',   icon: '🦔', text: '내 차례 3번마다 시작할 때 상대 밀웜을 뺏어요. 상대 단계 1→1, 2→2, 3·4→3개 (3~4인은 최대 2명 지정)' },
-    focus:   { name: '전문 분야',   icon: '🏷️', text: '#숲·#물가·#간식 중 하나를 정하면 그 태그 카드 수입이 1장당 +1' },
+    focus:   { name: '전문 분야',   icon: '🏷️', text: '#숲·#물가·#간식·#놀이 중 하나를 정하면 그 태그 카드 수입이 1장당 +1' },
     sniper:  { name: '1등 저격',    icon: '🎯', text: '밀웜이 가장 많은 사람이 내 장난 카드에 걸리면 1장당 +1 더 뺏어요', note: '3인 이상 게임에서만' },
     rest:    { name: '휴식하는 두봉', icon: '💤', text: '카드를 사지도, 성장하지도 않고 넘기면 밀웜 +3 (연속 턴은 안 돼요)' }
   };
   const ABILITY_ORDER = ['sprout', 'doubles', 'dgift', 'share', 'reroll', 'raid', 'focus', 'sniper', 'rest'];
-  const FOCUS_TAGS = ['숲', '물가', '간식'];
+  const FOCUS_TAGS = ['숲', '물가', '간식', '놀이'];
+  // 개성 (대기실에서 각자 선택, 팀전이면 팀원 개성이 겹치면 효과도 겹침)
+  const PERSONAS = {
+    foodie: { name: '먹보',   icon: '🍪', text: '#간식 카드로 밀웜을 받은 정산마다 +1' },
+    prank:  { name: '꾸러기', icon: '😜', text: '장난 카드로 뺏은 정산마다 +1 더 뺏기' },
+    smart:  { name: '똑똑이', icon: '🤓', text: '내 차례마다 상대 1명의 다음 주사위 합을 예측, 맞히면 +3' }
+  };
+  const PERSONA_ORDER = ['foodie', 'prank', 'smart'];
+  const SMART_REWARD = 3;
+  // 비밀 미션 (시작할 때 3장 중 1장 선택)
+  const MISSIONS = {
+    forest:    { name: '숲 지킴이', icon: '🌲', text: '#숲 카드 4장 모으기', reward: 4 },
+    water:     { name: '물놀이',    icon: '💧', text: '#물가 카드 3장 모으기', reward: 4 },
+    snack:     { name: '간식 창고', icon: '🍪', text: '#간식 카드 3장 모으기', reward: 4 },
+    play:      { name: '놀이 대장', icon: '🎠', text: '#놀이 카드 3장 모으기', reward: 4 },
+    bigshot:   { name: '큰손',      icon: '💰', text: '한 번 정산에 밀웜 15개 이상 받기', reward: 5 },
+    prankking: { name: '장난 왕',   icon: '😈', text: '장난 카드로 누적 10개 뺏기', reward: 6 },
+    collector: { name: '수집가',    icon: '📚', text: '서로 다른 카드 7종 모으기', reward: 7 },
+    doubles:   { name: '더블 행운', icon: '🎲', text: '더블 2번 굴리기', reward: 7 }
+  };
+  const MISSION_ORDER = ['forest', 'water', 'snack', 'play', 'bigshot', 'prankking', 'collector', 'doubles'];
+  // 계절 (대기실에서 켜기/끄기, 4라운드마다 바뀜)
+  const SEASONS = [
+    { id: 'spring', name: '봄',   icon: '🌸', text: '#숲 수입 +1' },
+    { id: 'summer', name: '여름', icon: '☀️', text: '#물가 수입 +1' },
+    { id: 'autumn', name: '가을', icon: '🍂', text: '성장 비용 -2' },
+    { id: 'winter', name: '겨울', icon: '❄️', text: '파랑 카드 수입 -1' }
+  ];
+  const SEASON_ROUNDS = 4;
+  const MARKET_SLOTS = { 2: 8, 3: 9, 4: 10 };
   const REROLL_COOLDOWN = 3;   // 쓴 턴 포함 3턴: 3번째에 썼으면 6번째부터 다시
   const RAID_EVERY = 3;
   const SPROUT_DISCOUNT = 3;
@@ -59,6 +101,9 @@
   const SUPPLY_BY_SIDES = { 2: 3, 3: 4, 4: 5 };      // 일반 카드 종류별 수량 (보드 수 기준)
   const SPECIAL_BY_SIDES = { 2: 1, 3: 2, 4: 2 };     // 특수 카드 종류별 수량
   const SEAL_TURNS = 2;
+  const MOLE_SEAL = 2;          // 굴린 사람의 이번 차례 끝 + 다음 차례 끝까지
+  const SHOWER_BOOST = 3;       // 내 차례 끝마다 1씩 줄어 다음 내 차례 2번까지
+  const SHOWER_DRY = 2;         // 상대 차례 2번
   const MAX_PLAYERS = 4;
   const LOG_KEEP = 30;
 
@@ -73,8 +118,19 @@
     room.sides = room.sides || {};
     room.order = room.order || [];
     room.market = room.market || {};
+    room.market.slots = room.market.slots || [];
+    room.market.deck = room.market.deck || [];
+    room.market.special = room.market.special || {};
     room.log = room.log || [];
     room.mode = room.mode || 'solo';
+    room.seasons = !!room.seasons;
+    room.missionLog = room.missionLog || [];
+    for (const uid of Object.keys(room.players)) {
+      const p = room.players[uid];
+      p.persona = PERSONAS[p.persona] ? p.persona : 'foodie';
+      p.missionOffer = p.missionOffer || [];
+      p.dbl = p.dbl || 0;
+    }
     for (const sid of Object.keys(room.sides)) {
       const s = room.sides[sid];
       s.members = s.members || [];
@@ -89,13 +145,16 @@
       s.raidCount = s.raidCount || 0;
       s.focusTag = s.focusTag || null;
       s.restedLast = !!s.restedLast;
+      s.showerBoost = s.showerBoost || 0;
+      s.drought = s.drought || 0;
+      s.stolen = s.stolen || 0;
     }
     if (room.firstRoll) {
       room.firstRoll.contenders = room.firstRoll.contenders || [];
       room.firstRoll.rolls = room.firstRoll.rolls || {};
       room.firstRoll.history = room.firstRoll.history || [];
     }
-    if (room.turn) room.turn.dice = room.turn.dice || null;
+    if (room.turn) { room.turn.dice = room.turn.dice || null; room.turn.queue = room.turn.queue || []; }
     return room;
   }
 
@@ -108,7 +167,18 @@
   const focusBonus = (s, id) => (has(s, 'focus') && s.focusTag && CARDS[id].tags.includes(s.focusTag)) ? 1 : 0;
   const canReroll = (s) => has(s, 'reroll') && !s.rerollCd;
   const priceOf = (s, id) => CARDS[id].cost;
-  const levelCost = (s, stage) => Math.max(0, STAGES[stage].cost - (stage > 2 && has(s, 'sprout') ? SPROUT_DISCOUNT : 0));
+  const seasonIdx = (room) => (room && room.seasons) ? Math.floor(((room.round || 1) - 1) / SEASON_ROUNDS) % 4 : -1;
+  const seasonOf = (room) => { const i = seasonIdx(room); return i < 0 ? null : SEASONS[i]; };
+  const levelCost = (s, stage, room) => Math.max(0, STAGES[stage].cost - (stage > 2 && has(s, 'sprout') ? SPROUT_DISCOUNT : 0) - (seasonIdx(room) === 2 ? 2 : 0));
+  const personaCount = (room, s, pid) => s.members.filter(u => room.players[u] && room.players[u].persona === pid).length;
+  const distinctCards = (s) => Object.keys(s.cards).filter(id => ownedCount(s, id) > 0).length;
+  function shuffle(a, rng) { const r = rng || Math.random; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+  function removeCard(s, id) {
+    s.cards[id] -= 1;
+    if (s.cards[id] <= 0) delete s.cards[id];
+    while (sealedCount(s, id) > ownedCount(s, id)) { const i = s.seals.findIndex(x => x.id === id); if (i < 0) break; s.seals.splice(i, 1); }
+  }
+  const tradable = (s) => Object.keys(s.cards).filter(id => CARDS[id] && CARDS[id].type !== 'purple' && ownedCount(s, id) > 0);
   const raidAmount = (s) => Math.min(s.stage, 3);
   // 이번 성장에서 고를 수 있는 능력 목록 [{id, ok, why}]
   function abilityChoices(room, s) {
@@ -143,7 +213,7 @@
 
   /* ---------- 방 만들기 / 참가 / 설정 ---------- */
   function createRoom(code, uid, name, color, now, dice) {
-    const room = { code, hostUid: uid, status: 'lobby', mode: 'solo', createdAt: now, updatedAt: now, players: {}, joinOrder: [], sides: {}, order: [], market: {}, log: [], seq: 0, round: 0, winner: null, turn: null, lastRoll: null };
+    const room = { code, hostUid: uid, status: 'lobby', mode: 'solo', seasons: false, createdAt: now, updatedAt: now, players: {}, joinOrder: [], sides: {}, order: [], market: {}, log: [], seq: 0, round: 0, winner: null, turn: null, lastRoll: null };
     joinRoom(room, uid, name, color, now, dice);
     return room;
   }
@@ -156,7 +226,7 @@
     if (room.joinOrder.length >= MAX_PLAYERS) fail('방이 가득 찼어요. (최대 4명)');
     const countA = room.joinOrder.filter(u => room.players[u].team === 'A').length;
     const countB = room.joinOrder.length - countA;
-    room.players[uid] = { name, color: color || '#8A5A3B', dice: dice || '#FFFFFF', joinedAt: now, online: true, team: countA <= countB ? 'A' : 'B' };
+    room.players[uid] = { name, color: color || '#8A5A3B', dice: dice || '#FFFFFF', joinedAt: now, online: true, team: countA <= countB ? 'A' : 'B', persona: 'foodie' };
     room.joinOrder.push(uid);
     return room;
   }
@@ -178,6 +248,14 @@
     return room;
   }
 
+  function setSeasons(room, uid, on) {
+    normalize(room);
+    if (room.hostUid !== uid) fail('방장만 바꿀 수 있어요.');
+    if (room.status !== 'lobby') fail('대기실에서만 바꿀 수 있어요.');
+    room.seasons = !!on;
+    return room;
+  }
+
   function setProfile(room, uid, patch) {
     normalize(room);
     const p = room.players[uid];
@@ -186,6 +264,7 @@
     if (patch.team === 'A' || patch.team === 'B') p.team = patch.team;
     if (patch.dice) p.dice = patch.dice;
     if (patch.color) p.color = patch.color;
+    if (patch.persona && PERSONAS[patch.persona]) p.persona = patch.persona;
     return room;
   }
 
@@ -198,7 +277,7 @@
   }
 
   /* ---------- 게임 시작 → 선 정하기(각자 직접 굴림) ---------- */
-  function startGame(room, uid) {
+  function startGame(room, uid, rng) {
     normalize(room);
     if (room.hostUid !== uid) fail('방장만 시작할 수 있어요.');
     if (room.status === 'playing') fail('이미 진행 중이에요.');
@@ -213,26 +292,49 @@
     } else {
       for (const u of room.joinOrder) room.sides[u] = { name: room.players[u].name, color: room.players[u].color, members: [u], next: 0 };
     }
-    for (const sid of Object.keys(room.sides)) Object.assign(room.sides[sid], { coins: START_COINS, stage: 1, cards: Object.assign({}, START_CARDS), seals: [], special: null, abilities: [], rerollCd: 0, raidCount: 0, focusTag: null });
+    for (const sid of Object.keys(room.sides)) Object.assign(room.sides[sid], { coins: START_COINS, stage: 1, cards: Object.assign({}, START_CARDS), seals: [], special: null, abilities: [], rerollCd: 0, raidCount: 0, focusTag: null, restedLast: false, showerBoost: 0, drought: 0, stolen: 0 });
     room.order = Object.keys(room.sides);
     const n = room.order.length;
-    room.market = {};
-    for (const id of CARD_ORDER) room.market[id] = CARDS[id].type === 'purple' ? SPECIAL_BY_SIDES[n] : SUPPLY_BY_SIDES[n];
+    const deck = [];
+    for (const id of CARD_ORDER) if (CARDS[id].type !== 'purple') for (let i = 0; i < SUPPLY_BY_SIDES[n]; i++) deck.push(id);
+    shuffle(deck, rng);
+    const special = {};
+    for (const id of CARD_ORDER) if (CARDS[id].type === 'purple') special[id] = SPECIAL_BY_SIDES[n];
+    room.market = { slots: deck.splice(0, MARKET_SLOTS[n]), deck, special };
+    room.missionLog = [];
+    room.turnNo = 0;
+    for (const u of room.joinOrder) {
+      const p = room.players[u];
+      p.missionOffer = shuffle(MISSION_ORDER.slice(), rng).slice(0, 3);
+      p.mission = null; p.missionDone = false; p.dbl = 0; p.predict = null; p.predictTurn = null;
+    }
     room.status = 'playing';
     room.winner = null; room.endReason = null; room.left = null;
     room.round = 1;
     room.log = [];
-    room.lastRoll = null; room.lastLevelUp = null;
+    room.lastRoll = null; room.lastLevelUp = null; room.lastSeason = null;
     room.startedAt = Date.now();
     room.firstRoll = { round: 1, contenders: room.joinOrder.slice(), rolls: {}, history: [], decided: null };
     room.turn = { idx: 0, roller: null, phase: 'first', dice: null, extra: false, pending: null };
-    addLog(room, `게임 시작! (${room.mode === 'team' ? '팀전' : '개인전'}) 모두 주사위를 굴려 순서를 정해요.`, 'system');
+    addLog(room, `게임 시작! (${room.mode === 'team' ? '팀전' : '개인전'}${room.seasons ? ' · 계절 켜짐' : ''}) 비밀 미션을 고르고 주사위를 굴려 순서를 정해요.`, 'system');
+    return room;
+  }
+
+  function chooseMission(room, uid, id) {
+    normalize(room);
+    const p = room.players[uid];
+    if (!p || room.status !== 'playing') fail('지금은 고를 수 없어요.');
+    if (p.mission) fail('이미 미션을 골랐어요.');
+    if (!p.missionOffer.includes(id)) fail('받은 미션 중에서 골라주세요.');
+    p.mission = id;
+    addLog(room, `${p.name}이(가) 비밀 미션을 골랐어요`, 'system');
     return room;
   }
 
   function rollFirst(room, uid, rng) {
     normalize(room);
     if (room.status !== 'playing' || room.turn.phase !== 'first') fail('지금은 순서를 정하는 때가 아니에요.');
+    if (!room.players[uid].mission) fail('비밀 미션을 먼저 골라주세요.');
     const fr = room.firstRoll;
     if (!fr.contenders.includes(uid)) fail('이번에는 굴리지 않아요.');
     if (fr.rolls[uid]) fail('이미 굴렸어요.');
@@ -269,7 +371,7 @@
     if (room.hostUid !== uid) fail('방장만 할 수 있어요.');
     if (room.status === 'playing') fail('게임이 진행 중이에요.');
     (room.left || []).forEach(u => { delete room.players[u]; room.joinOrder = room.joinOrder.filter(x => x !== u); });
-    room.status = 'lobby'; room.turn = null; room.winner = null; room.lastRoll = null; room.lastLevelUp = null;
+    room.status = 'lobby'; room.turn = null; room.winner = null; room.lastRoll = null; room.lastLevelUp = null; room.lastSeason = null; room.missionLog = [];
     room.log = []; room.endReason = null; room.firstRoll = null; room.left = null; room.sides = {}; room.order = [];
     return room;
   }
@@ -330,12 +432,30 @@
     const sum = dice.reduce((a, b) => a + b, 0);
     const mySid = currentSid(room);
     const me = room.sides[mySid];
-    const deltas = {};
-    room.order.forEach(s => { deltas[s] = 0; });
+    const deltas = {}, gains = {};
+    room.order.forEach(s => { deltas[s] = 0; gains[s] = 0; });
     const lines = [];
-    const add = (s, v) => { deltas[s] += v; };
+    const add = (s, v) => { deltas[s] += v; if (v > 0) gains[s] += v; };
+    const queue = [];
+    const season = seasonIdx(room);
     room.turn.dice = dice;
     addLog(room, `${nameOf(room, uid)} 주사위 ${dice.join(' + ')}${dice.length > 1 ? ' = ' + sum : ''}`, 'roll');
+    const dbl = dice.length === 2 && dice[0] === dice[1];
+    if (dbl && room.players[uid]) room.players[uid].dbl = (room.players[uid].dbl || 0) + 1;
+
+    // 0) 똑똑이 예측 확인 (이번에 굴린 보드를 예측한 사람들)
+    for (const u of Object.keys(room.players)) {
+      const pl = room.players[u];
+      if (!pl.predict || pl.predict.target !== mySid) continue;
+      const psid = sideOf(room, u);
+      if (psid && room.order.includes(psid)) {
+        if (pl.predict.num === sum) {
+          room.sides[psid].coins += SMART_REWARD; add(psid, SMART_REWARD);
+          lines.push(`${pl.name}의 예측 적중! (${sum}) 밀웜 +${SMART_REWARD}`);
+        } else lines.push(`${pl.name}의 예측 ${pl.predict.num} → 빗나감`);
+      }
+      pl.predict = null;
+    }
 
     // 1) 장난: 굴린 보드 바로 앞 보드부터 거꾸로. 굴린 쪽 밀웜이 바닥나면 더 못 가져감
     const n = room.order.length;
@@ -345,23 +465,37 @@
     for (let k = 1; k < n; k++) {
       const os = room.order[(myIdx - k + n) % n];
       const op = room.sides[os];
+      let stoleAny = false;
       for (const id of Object.keys(op.cards)) {
         const c = CARDS[id];
         if (!c || c.type !== 'red' || !c.dice.includes(sum)) continue;
         const cnt = activeCount(op, id);
         if (!cnt) continue;
+        if (c.seal) { queue.push({ type: 'mole', owner: os, count: cnt * c.seal }); lines.push(`${op.name}의 ${c.name}: ${me.name}의 카드 ${cnt * c.seal}장을 봉인해요`); continue; }
+        let per = c.steal || 0;
+        if (c.richSteal && me.coins >= c.richMin) per = c.richSteal;
+        if (c.foxSteal && me.stage > op.stage) per = c.foxSteal;
+        if (c.stealPerTag) per = Math.min(c.stealMax, tagCount(me, c.stealPerTag));
         const extra = (iAmRichest && has(op, 'sniper')) ? cnt : 0;
-        const per = (c.richSteal && me.coins >= c.richMin) ? c.richSteal : c.steal;
-        const paid = transfer(room, mySid, os, cnt * per + extra);
-        add(os, paid); add(mySid, -paid);
+        const want = cnt * per + extra;
+        if (want <= 0) { lines.push(`${op.name}의 ${c.name} 발동 → ${me.name}에게 해당 카드가 없어 못 가져감`); continue; }
+        const paid = transfer(room, mySid, os, want);
+        add(os, paid); add(mySid, -paid); op.stolen += paid;
+        if (paid > 0) stoleAny = true;
         const note = extra ? ` (1등 저격 +${extra})` : '';
         lines.push(paid > 0 ? `${op.name}의 ${c.name}: ${me.name}에게서 밀웜 ${paid}${note}` : `${op.name}의 ${c.name} 발동 → ${me.name}의 밀웜이 0이라 못 가져감`);
+      }
+      const pk = personaCount(room, op, 'prank');
+      if (stoleAny && pk) {
+        const paid = transfer(room, mySid, os, pk);
+        if (paid > 0) { add(os, paid); add(mySid, -paid); op.stolen += paid; lines.push(`${op.name}의 꾸러기: 밀웜 ${paid} 더 뺏음`); }
       }
     }
 
     // 2) 채집(모든 보드) + 돌봄(굴린 보드)
     for (const s of room.order) {
       const p = room.sides[s];
+      let snackGain = false;
       for (const id of Object.keys(p.cards)) {
         const c = CARDS[id];
         if (!c || !c.dice.includes(sum)) continue;
@@ -370,19 +504,31 @@
           const sealed = ownedCount(p, id) - cnt;
           if (sealed > 0) lines.push(`${p.name}의 ${c.name} ${sealed}장은 봉인 중`);
           if (!cnt) continue;
+          if (p.drought > 0 && (c.tags.includes('숲') || FOREST_SYNERGY.includes(id))) { lines.push(`${p.name}의 ${c.name}: 소나기로 쉬는 중`); continue; }
           let each;
           if (c.perCard) each = c.mult * ownedCount(p, c.perCard);
           else if (c.perTag) each = c.mult * tagCount(p, c.perTag);
+          else if (c.perTagAll) each = c.mult * room.order.reduce((t, x) => t + tagCount(room.sides[x], c.perTagAll), 0);
           else each = c.gain;
           each += focusBonus(p, id);
-          const got = each * cnt;
-          if (got > 0) { p.coins += got; add(s, got); lines.push(`${p.name}의 ${c.name}${cnt > 1 ? ' ×' + cnt : ''}: 은행에서 밀웜 +${got}`); }
+          if (season === 0 && c.tags.includes('숲')) each += 1;
+          if (season === 1 && c.tags.includes('물가')) each += 1;
+          if (season === 3 && c.type === 'blue') each = Math.max(0, each - 1);
+          let got = each * cnt;
+          let note = '';
+          if (p.showerBoost > 0 && c.tags.includes('물가') && got > 0) { const g2 = Math.round(got * 1.5); note = ` (소나기 ×1.5)`; got = g2; }
+          if (got > 0) {
+            p.coins += got; add(s, got);
+            if (c.tags.includes('간식')) snackGain = true;
+            lines.push(`${p.name}의 ${c.name}${cnt > 1 ? ' ×' + cnt : ''}: 은행에서 밀웜 +${got}${note}`);
+          }
         }
       }
+      const fd = personaCount(room, p, 'foodie');
+      if (snackGain && fd) { p.coins += fd; add(s, fd); lines.push(`${p.name}의 먹보: 밀웜 +${fd}`); }
     }
 
     // 3) 특수 (6, 굴린 보드)
-    let pending = null;
     if (sum === 6 && me.special) {
       const sp = me.special;
       const opps = otherSides(room, mySid);
@@ -395,46 +541,169 @@
           lines.push('두봉 축제: 모두에게서 밀웜 2씩');
         }
       } else if (sp === 'letter') {
-        if (opps.some(o => sealableCards(room.sides[o]).length > 0)) { pending = { type: 'letter' }; lines.push('비밀 편지 발동! 봉인할 카드를 골라요'); }
+        if (opps.some(o => sealableCards(room.sides[o]).length > 0)) { queue.push({ type: 'letter' }); lines.push('비밀 편지 발동! 봉인할 카드를 골라요'); }
         else lines.push('비밀 편지 발동, 하지만 봉인할 카드가 없어요');
       } else if (sp === 'gift') {
         const giftable = opps.filter(o => canGive(room.sides[o]));
         if (giftable.length === 0) lines.push('선물 발동, 하지만 줄 수 있는 상대가 없어요');
-        else if (opps.length === 1) { pending = { type: 'gift', target: opps[0] }; lines.push(`선물 발동! ${sideName(room, opps[0])}이(가) 줄 것을 골라요`); }
-        else { pending = { type: 'giftTarget' }; lines.push('선물 발동! 선물 받을 상대를 골라요'); }
+        else if (opps.length === 1) { queue.push({ type: 'gift', target: opps[0] }); lines.push(`선물 발동! ${sideName(room, opps[0])}이(가) 줄 것을 골라요`); }
+        else { queue.push({ type: 'giftTarget' }); lines.push('선물 발동! 선물 받을 상대를 골라요'); }
+      } else if (sp === 'move') {
+        if (tradable(me).length && opps.some(o => tradable(room.sides[o]).length)) { queue.push({ type: 'move' }); lines.push('이사 발동! 맞바꿀 카드를 골라요'); }
+        else lines.push('이사 발동, 하지만 맞바꿀 카드가 없어요');
+      } else if (sp === 'shower') {
+        queue.push({ type: 'shower' }); lines.push('소나기 발동! 효과를 골라요');
       }
     }
+    if (dbl && has(me, 'dgift')) queue.push({ type: 'dgift' });
 
     lines.forEach(t => addLog(room, t, 'gain'));
     if (!lines.length) addLog(room, '아무 카드도 발동하지 않았어요', 'gain');
     room.lastRoll = { uid, sid: mySid, dice, sum, deltas, lines: lines.length ? lines : ['아무 카드도 발동하지 않았어요'], kept: !!kept, n: room.seq };
-    const dbl = dice.length === 2 && dice[0] === dice[1];
-    room.turn.dgift = !!(dbl && has(me, 'dgift'));
-    room.turn.pending = pending;
-    room.turn.phase = pending ? pending.type : 'buy';
-    if (!pending) afterSpecial(room);
+    room.turn.queue = queue;
+    nextPending(room);
+    checkMissions(room, gains);
     return room;
   }
 
-  /* 특수카드 처리가 끝난 뒤: 더블 선물 */
-  function afterSpecial(room) {
-    room.turn.pending = null;
-    room.turn.phase = 'buy';
-    if (!room.turn.dgift) return room;
-    room.turn.dgift = false;
+  /* 정산 뒤 차례대로 처리할 일 (두더지 → 특수 카드 → 더블 선물). 없으면 가게 단계 */
+  function nextPending(room) {
+    const t = room.turn;
+    t.queue = t.queue || [];
     const mySid = currentSid(room);
-    const opps = otherSides(room, mySid).filter(o => canGiveCard(room.sides[o]));
-    if (!opps.length) { addLog(room, '더블 선물 발동, 하지만 카드를 줄 수 있는 상대가 없어요', 'special'); return room; }
-    if (otherSides(room, mySid).length === 1) {
-      room.turn.pending = { type: 'gift', target: opps[0], cardOnly: true };
-      room.turn.phase = 'gift';
-      addLog(room, `더블 선물! ${sideName(room, opps[0])}이(가) 줄 카드를 골라요`, 'special');
-    } else {
-      room.turn.pending = { type: 'giftTarget', cardOnly: true };
-      room.turn.phase = 'giftTarget';
-      addLog(room, '더블 선물! 카드를 받을 상대를 골라요', 'special');
+    while (t.queue.length) {
+      const q = t.queue.shift();
+      if (q.type === 'mole') {
+        if (!room.order.includes(q.owner)) continue;
+        if (!sealableCards(room.sides[mySid]).length) { addLog(room, '두더지가 왔지만 봉인할 카드가 없어요', 'special'); continue; }
+        t.pending = q; t.phase = 'mole'; return room;
+      }
+      if (q.type === 'dgift') {
+        const all = otherSides(room, mySid);
+        const opps = all.filter(o => canGiveCard(room.sides[o]));
+        if (!opps.length) { addLog(room, '더블 선물 발동, 하지만 카드를 줄 수 있는 상대가 없어요', 'special'); continue; }
+        if (all.length === 1) { t.pending = { type: 'gift', target: opps[0], cardOnly: true }; t.phase = 'gift'; addLog(room, `더블 선물! ${sideName(room, opps[0])}이(가) 줄 카드를 골라요`, 'special'); }
+        else { t.pending = { type: 'giftTarget', cardOnly: true }; t.phase = 'giftTarget'; addLog(room, '더블 선물! 카드를 받을 상대를 골라요', 'special'); }
+        return room;
+      }
+      if (q.type === 'gift' && !room.order.includes(q.target)) continue;
+      t.pending = q; t.phase = q.type; return room;
+    }
+    t.pending = null; t.phase = 'buy';
+    return room;
+  }
+  const afterSpecial = nextPending;
+
+  /* ---------- 미션 확인 ---------- */
+  function missionMet(room, id, s, pl, gains, sid) {
+    switch (id) {
+      case 'forest': return tagCount(s, '숲') >= 4;
+      case 'water': return tagCount(s, '물가') >= 3;
+      case 'snack': return tagCount(s, '간식') >= 3;
+      case 'play': return tagCount(s, '놀이') >= 3;
+      case 'bigshot': return !!(gains && gains[sid] >= 15);
+      case 'prankking': return s.stolen >= 10;
+      case 'collector': return distinctCards(s) >= 7;
+      case 'doubles': return (pl.dbl || 0) >= 2;
+    }
+    return false;
+  }
+  function checkMissions(room, gains) {
+    if (room.status !== 'playing') return room;
+    for (const sid of room.order) {
+      const s = room.sides[sid];
+      for (const u of s.members) {
+        const pl = room.players[u];
+        if (!pl || !pl.mission || pl.missionDone) continue;
+        if (!missionMet(room, pl.mission, s, pl, gains, sid)) continue;
+        const M = MISSIONS[pl.mission];
+        pl.missionDone = true;
+        s.coins += M.reward;
+        addLog(room, `${pl.name}의 미션 달성! ${M.name} (밀웜 +${M.reward})`, 'level');
+        room.missionLog.push({ n: room.seq, uid: u, sid, id: pl.mission, reward: M.reward });
+        if (room.missionLog.length > 10) room.missionLog = room.missionLog.slice(-10);
+      }
     }
     return room;
+  }
+
+  /* ---------- 똑똑이 예측 ---------- */
+  function predict(room, uid, targetSid, num) {
+    normalize(room);
+    if (room.status !== 'playing' || !room.turn || room.turn.phase === 'first') fail('지금은 예측할 수 없어요.');
+    const pl = room.players[uid];
+    if (!pl || pl.persona !== 'smart') fail('똑똑이만 예측할 수 있어요.');
+    const sid = sideOf(room, uid);
+    if (sid !== currentSid(room)) fail('내 차례에만 예측할 수 있어요.');
+    if (pl.predictTurn === room.turnNo) fail('이번 차례에는 이미 예측했어요.');
+    if (!room.order.includes(targetSid) || targetSid === sid) fail('예측할 상대를 골라주세요.');
+    const v = Number(num);
+    if (!(v >= 1 && v <= 12)) fail('1~12 중에서 골라주세요.');
+    pl.predict = { target: targetSid, num: v };
+    pl.predictTurn = room.turnNo;
+    addLog(room, `${pl.name}이(가) ${sideName(room, targetSid)}의 다음 주사위를 예측했어요`, 'special');
+    return room;
+  }
+
+  /* ---------- 두더지 / 이사 / 소나기 ---------- */
+  function respondMole(room, uid, cardIds) {
+    normalize(room);
+    if (room.status !== 'playing' || !room.turn || room.turn.phase !== 'mole') fail('지금은 봉인할 때가 아니에요.');
+    const pend = room.turn.pending;
+    if (sideOf(room, uid) !== pend.owner) fail('두더지 주인만 고를 수 있어요.');
+    return doMole(room, cardIds, nameOf(room, uid));
+  }
+  function doMole(room, cardIds, who) {
+    const pend = room.turn.pending;
+    const t = room.sides[currentSid(room)];
+    const avail = {};
+    sealableCards(t).forEach(id => { avail[id] = activeCount(t, id); });
+    const need = Math.min(pend.count, Object.values(avail).reduce((a, b) => a + b, 0));
+    if (!Array.isArray(cardIds) || cardIds.length !== need) fail(`카드 ${need}장을 골라주세요.`);
+    for (const id of cardIds) { if (!avail[id]) fail('봉인할 수 없는 카드예요.'); avail[id]--; }
+    cardIds.forEach(id => t.seals.push({ id, left: MOLE_SEAL }));
+    addLog(room, `${sideName(room, pend.owner)}의 두더지(${who}): ${t.name}의 ${cardIds.map(id => CARDS[id].name).join(', ')} 봉인 (다음 차례까지)`, 'special');
+    return nextPending(room);
+  }
+  function autoMolePick(room) {
+    const t = room.sides[currentSid(room)];
+    const pool = [];
+    sealableCards(t).forEach(id => { for (let i = 0; i < activeCount(t, id); i++) pool.push(id); });
+    pool.sort((a, b) => CARDS[b].cost - CARDS[a].cost);
+    return pool.slice(0, room.turn.pending.count);
+  }
+
+  function chooseMove(room, uid, targetSid, theirId, myId) {
+    requireTurn(room, uid, 'move');
+    const mySid = currentSid(room);
+    if (targetSid === mySid || !room.order.includes(targetSid)) fail('상대를 골라주세요.');
+    const me = room.sides[mySid], t = room.sides[targetSid];
+    if (!tradable(me).includes(myId)) fail('내 카드 중에서 골라주세요.');
+    if (!tradable(t).includes(theirId)) fail('상대 카드 중에서 골라주세요.');
+    removeCard(me, myId); removeCard(t, theirId);
+    me.cards[theirId] = (me.cards[theirId] || 0) + 1;
+    t.cards[myId] = (t.cards[myId] || 0) + 1;
+    addLog(room, `이사! ${me.name}의 ${CARDS[myId].name} ↔ ${t.name}의 ${CARDS[theirId].name}`, 'special');
+    nextPending(room);
+    checkMissions(room);
+    return room;
+  }
+
+  function chooseShower(room, uid, option, targetSid) {
+    requireTurn(room, uid, 'shower');
+    const mySid = currentSid(room);
+    const me = room.sides[mySid];
+    if (option === 'water') {
+      me.showerBoost = SHOWER_BOOST;
+      addLog(room, `소나기! ${me.name}의 #물가 카드 효과 1.5배 (내 차례 2번 동안)`, 'special');
+    } else if (option === 'dry') {
+      const opps = otherSides(room, mySid);
+      const tsid = opps.length === 1 ? opps[0] : targetSid;
+      if (!opps.includes(tsid)) fail('상대를 골라주세요.');
+      room.sides[tsid].drought = SHOWER_DRY;
+      addLog(room, `소나기! ${sideName(room, tsid)}의 #숲 카드가 상대 차례 2번 동안 쉬어요`, 'special');
+    } else fail('효과를 골라주세요.');
+    return nextPending(room);
   }
 
   /* ---------- 특수카드 후속 처리 ---------- */
@@ -497,16 +766,13 @@
     } else if (choice && choice.kind === 'card') {
       const id = choice.id;
       if (!CARDS[id] || CARDS[id].type === 'purple' || ownedCount(giver, id) < 1) fail('줄 수 없는 카드예요.');
-      giver.cards[id] -= 1;
-      if (giver.cards[id] <= 0) delete giver.cards[id];
-      if (sealedCount(giver, id) > ownedCount(giver, id)) {
-        const i = giver.seals.findIndex(s => s.id === id);
-        if (i >= 0) giver.seals.splice(i, 1);
-      }
+      removeCard(giver, id);
       to.cards[id] = (to.cards[id] || 0) + 1;
       addLog(room, `${label}이(가) ${to.name}에게 ${CARDS[id].name}을(를) 선물했어요`, 'special');
     } else fail('줄 것을 골라주세요.');
-    return afterSpecial(room);
+    nextPending(room);
+    checkMissions(room);
+    return room;
   }
 
   function autoGift(s) {
@@ -522,13 +788,13 @@
     const c = CARDS[id];
     if (!p) return '참가자가 아니에요.';
     if (!c) return '없는 카드예요.';
-    if ((room.market[id] || 0) <= 0) return '다 팔렸어요.';
+    if (c.type === 'purple' ? (room.market.special[id] || 0) <= 0 : !room.market.slots.includes(id)) return c.type === 'purple' ? '다 팔렸어요.' : '시장에 없는 카드예요.';
     if (p.coins < priceOf(p, id)) return '밀웜이 부족해요.';
     if (c.type === 'purple' && p.special) return '특수 카드는 한 게임에 1장만 가질 수 있어요.';
     return null;
   }
 
-  function buy(room, uid, id) {
+  function buy(room, uid, id, slot) {
     requireTurn(room, uid, 'buy');
     const why = canBuy(room, uid, id);
     if (why) fail(why);
@@ -537,9 +803,17 @@
     const price = priceOf(p, id);
     p.coins -= price;
     p.cards[id] = (p.cards[id] || 0) + 1;
-    room.market[id] -= 1;
-    if (c.type === 'purple') p.special = id;
-    addLog(room, `${nameOf(room, uid)}${room.mode === 'team' ? '(' + p.name + ')' : ''}이(가) ${c.name}을(를) 들였어요 (밀웜 -${price}${price < c.cost ? ', 할인' : ''})`, 'buy');
+    let refill = null;
+    if (c.type === 'purple') { room.market.special[id] -= 1; p.special = id; }
+    else {
+      const m = room.market;
+      const i = (Number.isInteger(slot) && m.slots[slot] === id) ? slot : m.slots.indexOf(id);
+      refill = m.deck.length ? m.deck.shift() : '';
+      m.slots[i] = refill;
+    }
+    addLog(room, `${nameOf(room, uid)}${room.mode === 'team' ? '(' + p.name + ')' : ''}이(가) ${c.name}을(를) 들였어요 (밀웜 -${price})`, 'buy');
+    if (refill) addLog(room, `시장에 ${CARDS[refill].name}이(가) 새로 나왔어요`, 'info');
+    checkMissions(room);
     return endTurn(room);
   }
 
@@ -547,7 +821,7 @@
     const p = room.sides[sideOf(room, uid)];
     if (!p) return '참가자가 아니에요.';
     if (p.stage >= 5) return '이미 대장 두봉이에요.';
-    if (p.coins < levelCost(p, p.stage + 1)) return '밀웜이 부족해요.';
+    if (p.coins < levelCost(p, p.stage + 1, room)) return '밀웜이 부족해요.';
     return null;
   }
 
@@ -565,7 +839,7 @@
       if (!ch || !ch.ok) fail(ch && ch.why === '보유 중' ? '이미 가진 능력이에요.' : '지금은 고를 수 없는 능력이에요.');
       if (ability === 'focus' && !FOCUS_TAGS.includes(opt)) fail('전문 분야 태그를 골라주세요.');
     }
-    const cost = levelCost(p, p.stage + 1);
+    const cost = levelCost(p, p.stage + 1, room);
     p.coins -= cost;
     p.stage += 1;
     if (needPick) p.abilities.push(ability);
@@ -616,8 +890,13 @@
     const sid = currentSid(room);
     const p = room.sides[sid];
     p.seals = p.seals.map(s => ({ id: s.id, left: s.left - 1 })).filter(s => s.left > 0);
-    if (p.rerollCd > 0 && !room.turn.extra) p.rerollCd -= 1;
+    if (!room.turn.extra) {
+      if (p.rerollCd > 0) p.rerollCd -= 1;
+      if (p.showerBoost > 0) p.showerBoost -= 1;
+      if (p.drought > 0) p.drought -= 1;
+    }
     p.restedLast = !!room.turn.rested;
+    room.turnNo = (room.turnNo || 0) + 1;
     const dice = room.turn.dice || [];
     const doubles = dice.length === 2 && dice[0] === dice[1];
     if (doubles && has(p, 'doubles')) {
@@ -626,7 +905,14 @@
       return room;
     }
     const nextIdx = (room.turn.idx + 1) % room.order.length;
-    if (nextIdx === 0) room.round = (room.round || 1) + 1;
+    if (nextIdx === 0) {
+      room.round = (room.round || 1) + 1;
+      if (room.seasons && (room.round - 1) % SEASON_ROUNDS === 0) {
+        const se = seasonOf(room);
+        addLog(room, `${se.icon} ${se.name}이 왔어요! ${se.text}`, 'system');
+        room.lastSeason = { idx: seasonIdx(room), n: room.seq };
+      }
+    }
     room.turn = { idx: nextIdx, roller: nextRoller(room, room.order[nextIdx]), phase: 'roll', dice: null, extra: false, pending: null };
     return startTurn(room);
   }
@@ -676,9 +962,11 @@
     const ph = room.turn.phase;
     if (ph === 'first') {
       const fr = room.firstRoll;
+      fr.contenders.forEach(u => { const pl = room.players[u]; if (pl && !pl.mission) { pl.mission = pl.missionOffer[0]; addLog(room, `${pl.name}의 미션을 대신 골랐어요`, 'system'); } });
       fr.contenders.filter(u => !fr.rolls[u]).forEach(u => { fr.rolls[u] = 1 + Math.floor(Math.random() * 6); addLog(room, `${nameOf(room, u)} 대신 굴림: ${fr.rolls[u]}`, 'roll'); });
       return settleFirst(room);
     }
+    if (ph === 'mole') return doMole(room, autoMolePick(room), '자동');
     if (ph === 'gift') {
       const t = room.turn.pending.target;
       return giveGift(room, t, autoGift(room.sides[t]), '자동');
@@ -690,10 +978,10 @@
       return doRaid(room, t);
     }
     const cur = currentUid(room);
-    if (ph === 'letter' || ph === 'giftTarget') {
+    if (ph === 'letter' || ph === 'giftTarget' || ph === 'move' || ph === 'shower') {
       addLog(room, `${nameOf(room, cur)}이(가) 자리를 비워 특수 카드를 건너뛰었어요`, 'system');
-      room.turn.dgift = false;
-      afterSpecial(room);
+      room.turn.queue = [];
+      nextPending(room);
     }
     addLog(room, `${nameOf(room, cur)}의 차례를 건너뛰었어요`, 'system');
     return endTurn(room);
@@ -737,7 +1025,9 @@
         startTurn(room);
       } else {
         room.turn.idx = room.order.indexOf(curSid);
-        if (room.turn.phase === 'gift' && room.turn.pending && room.turn.pending.target === sid) afterSpecial(room);
+        const pd = room.turn.pending;
+        room.turn.queue = (room.turn.queue || []).filter(q => q.owner !== sid && q.target !== sid);
+        if (pd && (pd.target === sid || pd.owner === sid)) nextPending(room);
       }
       return room;
     }
@@ -751,7 +1041,8 @@
   }
 
   const api = {
-    CARDS, CARD_ORDER, STAGES, ABILITIES, ABILITY_ORDER, FOCUS_TAGS, TEAMS, has, priceOf, levelCost, abilityChoices, raidAmount, chooseRaid, canGiveCard, keepRoll, reroll, canReroll, START_COINS, START_CARDS, SUPPLY_BY_SIDES, SPECIAL_BY_SIDES, MAX_PLAYERS, RuleError,
+    CARDS, CARD_ORDER, STAGES, ABILITIES, ABILITY_ORDER, FOCUS_TAGS, TEAMS, PERSONAS, PERSONA_ORDER, MISSIONS, MISSION_ORDER, SEASONS, SEASON_ROUNDS, MARKET_SLOTS,
+    seasonOf, seasonIdx, setSeasons, chooseMission, predict, respondMole, chooseMove, chooseShower, tradable, tagCount, personaCount, has, priceOf, levelCost, abilityChoices, raidAmount, chooseRaid, canGiveCard, keepRoll, reroll, canReroll, START_COINS, START_CARDS, SUPPLY_BY_SIDES, SPECIAL_BY_SIDES, MAX_PLAYERS, RuleError,
     normalize, createRoom, joinRoom, leaveRoom, setMode, setProfile, teamCheck, startGame, rollFirst, backToLobby,
     roll, resolveRoll, chooseLetter, chooseGiftTarget, respondGift, autoGift,
     buy, canBuy, levelUp, canLevelUp, pass, skipAway, forfeit,

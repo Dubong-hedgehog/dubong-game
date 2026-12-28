@@ -86,7 +86,7 @@
     letter: { target: null, picks: [] },
     gift: null,                          // {kind:'card', id} | {kind:'coins'}
     abilityPick: null,
-    primed: false, seenRoll: 0, seenLevel: 0, seenRaid: 0, seenShare: 0, raid: [], focusPick: null, seenLog: 0, seenDecided: '', seenEnd: '', turnKey: '',
+    primed: false, seenRoll: 0, seenLevel: 0, seenRaid: 0, seenShare: 0, seenMission: 0, seenSeason: 0, raid: [], focusPick: null, shopTab: 'market', mv: null, pred: null, mole: [], seenLog: 0, seenDecided: '', seenEnd: '', turnKey: '',
     offSeen: {}, busy: false
   };
   const $ = id => document.getElementById(id);
@@ -318,6 +318,38 @@
     });
   }
 
+  function showMission(room, m) {
+    const M = R.MISSIONS[m.id];
+    if (!M) return;
+    const mine = m.uid === S.uid;
+    Overlay.push({
+      cls: 'lv',
+      html: `<div class="lv-box">
+        <div class="lv-sub">${esc(pname(room, m.uid))}${mine ? ' (나)' : ''}</div>
+        <div class="lv-title">미션 달성!</div>
+        <div class="ms-icon">${M.icon}</div>
+        <div class="lv-name">${esc(M.name)}</div>
+        <div class="lv-ability"><small>${esc(M.text)}</small><span>${COIN} 밀웜 +${m.reward}</span></div>
+        <button class="btn gold" onclick="Dubong.overlayNext()">좋아!</button>
+      </div>`,
+      after: () => Sound.play('levelup')
+    });
+  }
+  function showSeason(room, idx) {
+    const se = R.SEASONS[idx];
+    if (!se) return;
+    Overlay.push({
+      cls: 'lv',
+      html: `<div class="lv-box season-box" style="background-image:url(${IMG}bg_${se.id}.webp)">
+        <div class="lv-sub">${room.round}라운드</div>
+        <div class="lv-title">${se.icon} ${esc(se.name)}이 왔어요</div>
+        <div class="lv-ability"><span>${esc(se.text)}</span><small>${R.SEASON_ROUNDS}라운드 동안 이어져요</small></div>
+        <button class="btn gold" onclick="Dubong.overlayNext()">좋아!</button>
+      </div>`,
+      after: () => Sound.play('special')
+    });
+  }
+
   /* ---------- 방 변화 감지 ---------- */
   function onRoomChange() {
     const room = S.room;
@@ -331,6 +363,8 @@
       S.seenLevel = room.lastLevelUp ? room.lastLevelUp.n : 0;
       S.seenRaid = room.lastRaid ? room.lastRaid.n : 0;
       S.seenShare = room.lastShare ? room.lastShare.n : 0;
+      S.seenMission = room.missionLog && room.missionLog.length ? room.missionLog[room.missionLog.length - 1].n : 0;
+      S.seenSeason = room.lastSeason ? room.lastSeason.n : 0;
       S.seenLog = room.log.length ? room.log[room.log.length - 1].n : 0;
       S.seenDecided = room.firstRoll && room.firstRoll.decided ? room.startedAt + room.firstRoll.decided : '';
       return render();
@@ -342,6 +376,8 @@
     }
     if (room.lastLevelUp && room.lastLevelUp.n !== S.seenLevel) { S.seenLevel = room.lastLevelUp.n; showLevelUp(room, room.lastLevelUp); }
     if (room.lastRaid && room.lastRaid.n !== S.seenRaid) { S.seenRaid = room.lastRaid.n; toast(`🦔 ${room.sides[room.lastRaid.sid].name}의 가시 습격: ${room.lastRaid.text}`, 'good'); }
+    (room.missionLog || []).filter(m => m.n > S.seenMission).forEach(m => { S.seenMission = m.n; showMission(room, m); });
+    if (room.lastSeason && room.lastSeason.n !== S.seenSeason) { S.seenSeason = room.lastSeason.n; showSeason(room, room.lastSeason.idx); }
     if (room.lastShare && room.lastShare.n !== S.seenShare) { S.seenShare = room.lastShare.n; toast(`🥣 나눔 잔치! 모두 밀웜 ${room.lastShare.each}개가 됐어요`, 'good'); }
 
     const fresh = room.log.filter(l => l.n > S.seenLog);
@@ -351,6 +387,9 @@
     if (room.turn && room.turn.phase !== 'letter') S.letter = { target: null, picks: [] };
     if (!room.turn || room.turn.phase !== 'gift') S.gift = null;
     if (!room.turn || room.turn.phase !== 'raid') S.raid = [];
+    if (!room.turn || room.turn.phase !== 'move') S.mv = null;
+    if (!room.turn || room.turn.phase !== 'mole') S.mole = [];
+    if (room.status !== 'playing' || R.sideOf(room, S.uid) !== R.currentSid(room)) S.pred = null;
     const turnKey = room.status === 'playing' && room.turn.phase === 'roll' && R.currentUid(room) === S.uid ? room.round + '-' + room.turn.idx + '-' + room.seq : '';
     if (turnKey && turnKey !== S.turnKey) setTimeout(() => Sound.play('turn'), 1500);
     S.turnKey = turnKey;
@@ -367,6 +406,9 @@
     const screen = !S.code ? 'entry' : !room ? 'loading' : room.status === 'lobby' ? 'lobby' : room.status === 'playing' ? 'game' : 'end';
     document.querySelectorAll('.screen').forEach(el => el.classList.toggle('active', el.id === 'scr-' + screen));
     Sound.bgm(screen === 'lobby' || screen === 'game');
+    const se = room && room.status === 'playing' ? R.seasonOf(room) : null;
+    document.body.classList.toggle('seasonal', !!se);
+    document.body.style.backgroundImage = se ? `url(${IMG}bg_${se.id}.webp)` : '';
     document.querySelectorAll('.snd').forEach(b => { b.textContent = Sound.label(); });
     if (screen === 'entry') renderEntry();
     if (screen === 'lobby') renderLobby();
@@ -399,7 +441,7 @@
       const p = room.players[u];
       return `<div class="row-player"><span class="dice-mini" style="background:${esc(p.dice)}">${pipGrid(5, pipColor(p.dice))}</span>
         <img src="${IMG}stage1.webp" alt="">
-        <span class="grow">${esc(p.name)}${u === S.uid ? ' (나)' : ''}</span>
+        <span class="grow">${esc(p.name)}${u === S.uid ? ' (나)' : ''}<br><span class="muted small">${R.PERSONAS[p.persona] ? R.PERSONAS[p.persona].icon + ' ' + esc(R.PERSONAS[p.persona].name) : ''}</span></span>
         <span class="badge ${u === room.hostUid ? 'host' : ''}">${u === room.hostUid ? '방장' : (p.online === false ? '자리 비움' : '참가')}</span></div>`;
     };
     if (team) {
@@ -412,6 +454,10 @@
       $('lobby-players').innerHTML = room.joinOrder.map(row).join('');
     }
     $('lobby-dice').innerHTML = me ? diceSwatches(me.dice, 'Dubong.lobbyDice') : '';
+    $('lobby-persona').innerHTML = me ? R.PERSONA_ORDER.map(k => { const P = R.PERSONAS[k]; return `<button class="persona${me.persona === k ? ' on' : ''}" onclick="Dubong.persona('${k}')"><img src="${IMG}p_${k}.webp" alt=""><b>${P.icon} ${esc(P.name)}</b><small>${esc(P.text)}</small></button>`; }).join('') : '';
+    $('lobby-season').innerHTML = `
+      <button class="seg${!room.seasons ? ' on' : ''}" ${host ? '' : 'disabled'} onclick="Dubong.seasons(false)">계절 끄기<small>기본 규칙</small></button>
+      <button class="seg${room.seasons ? ' on' : ''}" ${host ? '' : 'disabled'} onclick="Dubong.seasons(true)">계절 켜기<small>${R.SEASON_ROUNDS}라운드마다 봄·여름·가을·겨울</small></button>`;
     const btn = $('btn-start');
     btn.style.display = host ? '' : 'none';
     const why = room.joinOrder.length < 2 ? '친구를 기다리는 중…' : (team ? R.teamCheck(room) : null);
@@ -431,6 +477,19 @@
       return '';
     };
     return `<span class="abils">${ab.filter(a => R.ABILITIES[a]).map(a => `<span class="abil" title="${esc(R.ABILITIES[a].text)}">${R.ABILITIES[a].icon} ${esc(R.ABILITIES[a].name)}${esc(extra(a))}</span>`).join('')}</span>`;
+  }
+
+  function statusChips(room, sid) {
+    const side = room.sides[sid];
+    const pl = room.players[S.uid];
+    const out = [];
+    if (pl && R.PERSONAS[pl.persona]) out.push(`<span class="abil persona-chip" title="${esc(R.PERSONAS[pl.persona].text)}">${R.PERSONAS[pl.persona].icon} ${esc(R.PERSONAS[pl.persona].name)}</span>`);
+    if (pl && pl.mission) { const M = R.MISSIONS[pl.mission]; out.push(`<span class="abil mission-chip${pl.missionDone ? ' done' : ''}" title="${esc(M.text)}">${M.icon} 비밀 미션: ${esc(M.name)} · ${pl.missionDone ? '달성!' : esc(M.text) + ' (+' + M.reward + ')'}</span>`); }
+    if (side.showerBoost > 0) out.push(`<span class="abil">🌧️ #물가 1.5배 (내 차례 ${side.showerBoost - (R.currentSid(room) === sid ? 1 : 0)}번 더)</span>`);
+    if (side.drought > 0) out.push(`<span class="abil warn">🌧️ #숲 카드 쉬는 중 (내 차례 ${side.drought}번)</span>`);
+    const predictors = Object.keys(room.players).filter(u => room.players[u].predict && room.players[u].predict.target === sid);
+    predictors.forEach(u => out.push(`<span class="abil warn">🔮 ${esc(pname(room, u))}이(가) 내 다음 주사위를 예측했어요</span>`));
+    return out.length ? `<span class="abils">${out.join('')}</span>` : '';
   }
 
   function stageBar(stage) {
@@ -454,7 +513,9 @@
     const myTurn = roller === S.uid;
     const team = room.mode === 'team';
 
-    $('g-code').textContent = room.code + ' · ' + (team ? '팀전 · ' : '') + (room.round || 1) + '라운드';
+    const se = R.seasonOf(room);
+    const seLeft = se ? R.SEASON_ROUNDS - (((room.round || 1) - 1) % R.SEASON_ROUNDS) : 0;
+    $('g-code').innerHTML = esc(room.code + ' · ' + (team ? '팀전 · ' : '') + (room.round || 1) + '라운드') + (se ? ` <span class="season-chip">${se.icon} ${esc(se.name)} · ${esc(se.text)} · ${seLeft}라운드 남음</span>` : '');
     $('g-opps').innerHTML = room.order.filter(s => s !== sid).map(s => {
       const p = room.sides[s];
       const off = p.members.filter(u => room.players[u] && room.players[u].online === false);
@@ -473,9 +534,10 @@
         <span class="muted">${team ? esc(me.name) + ' · ' + esc(membersLabel(room, sid)) : esc(me.name) + '의 두봉'} ${myTurn && ph !== 'first' ? '<b class="myturn">내 차례</b>' : teammateTurn ? `<b class="myturn team">팀원 ${esc(pname(room, roller))} 차례</b>` : ''}</span>
         <span class="hero-name">${esc(st.name)}</span>
         ${stageBar(me.stage)}
-        <span class="muted">${next ? `다음 ${esc(next.name)}까지 밀웜 ${R.levelCost(me, me.stage + 1)}` : ''}</span>
+        <span class="muted">${next ? `다음 ${esc(next.name)}까지 밀웜 ${R.levelCost(me, me.stage + 1, room)}` : ''}</span>
         <span class="coins">${COIN}<b>${me.coins}</b><span class="muted">밀웜${team ? ' (팀 공용)' : ''}</span></span>
         ${abilityChips(me)}
+        ${statusChips(room, sid)}
       </div>`;
 
     $('g-turn').innerHTML = renderTurnBox(room, sid, myTurn, ph, roller);
@@ -488,10 +550,11 @@
   function renderTurnBox(room, sid, myTurn, ph, roller) {
     if (ph === 'first') {
       const fr = room.firstRoll;
-      const iRoll = fr.contenders.includes(S.uid) && !fr.rolls[S.uid];
+      const needMission = room.players[S.uid] && !room.players[S.uid].mission;
+      const iRoll = fr.contenders.includes(S.uid) && !fr.rolls[S.uid] && !needMission;
       return `<div class="fr-title">순서 정하기${fr.round > 1 ? ` · 동점이라 다시 (${fr.round}번째)` : ''}</div>
         <div class="fr-list">${fr.contenders.map(u => `<div class="fr-item${u === S.uid ? ' me' : ''}"><span>${esc(pname(room, u))}${u === S.uid ? ' (나)' : ''}</span>${fr.rolls[u] ? dieFace(fr.rolls[u], diceOf(room, u)) : '<span class="wait">굴리는 중…</span>'}</div>`).join('')}</div>
-        ${iRoll ? `<div class="acts"><button class="btn gold wide" onclick="Dubong.rollFirst()">주사위 굴리기</button></div>` : `<div class="note">${fr.contenders.includes(S.uid) ? '다른 사람을 기다리는 중…' : '동점인 사람끼리 다시 굴리는 중…'}</div>`}
+        ${iRoll ? `<div class="acts"><button class="btn gold wide" onclick="Dubong.rollFirst()">주사위 굴리기</button></div>` : `<div class="note">${needMission ? '아래에서 비밀 미션을 먼저 골라주세요' : fr.contenders.includes(S.uid) ? '다른 사람을 기다리는 중…' : '동점인 사람끼리 다시 굴리는 중…'}</div>`}
         ${isAway(room) ? `<div class="acts"><button class="btn ghost small" onclick="Dubong.skip()">안 굴린 사람 대신 굴리기</button></div>` : ''}`;
     }
     const lr = room.lastRoll && !room.lastRoll.first ? room.lastRoll : null; // 미리보기(다시 굴리기 대기)도 그대로 보여줌
@@ -508,6 +571,13 @@
       if (R.has(cur, 'reroll')) actions += `<div class="note small">🔄 다시 굴리기 ${R.canReroll(cur) ? '이번 턴 사용 가능' : `내 차례 ${cur.rerollCd}번 뒤에 사용 가능`}</div>`;
       if (cur.coins === 0) actions += `<div class="note small">🐷 밀웜이 0개라 굴릴 때 비상금 1개를 받아요</div>`;
       if (room.turn.extra) actions = `<div class="note">더블 보너스! 한 번 더 굴려요</div>` + actions;
+    } else if (ph === 'move' && myTurn) {
+      actions = `<div class="note">이사! 아래에서 맞바꿀 카드를 골라주세요.</div>`;
+    } else if (ph === 'shower' && myTurn) {
+      actions = `<div class="note">소나기! 아래에서 효과를 골라주세요.</div>`;
+    } else if (ph === 'mole') {
+      const o = room.turn.pending.owner;
+      actions = o === sid ? `<div class="note">두더지! ${esc(cur.name)}의 카드 ${room.turn.pending.count}장을 봉인할 수 있어요. 아래에서 골라주세요.</div>` : `<div class="note">${esc(room.sides[o].name)}의 두더지가 ${curSid === sid ? '내' : esc(cur.name) + '의'} 카드를 봉인하는 중…</div>`;
     } else if (myTurn && ph === 'rerollAsk') {
       actions = `<div class="note">다시 굴리기 능력! 이 결과로 할까요?</div><div class="acts"><button class="btn gold" onclick="Dubong.reroll()">다시 굴리기</button><button class="btn green" onclick="Dubong.keepRoll()">이대로 하기</button></div>`;
     } else if (myTurn && ph === 'buy') {
@@ -527,11 +597,18 @@
       const t = room.turn.pending.target;
       actions = t === sid ? `<div class="note">${esc(cur.name)}에게 선물할 것을 골라 "선물하기"를 눌러주세요.${team ? ' (팀원 누구나 가능)' : ''}</div>` : `<div class="note">${esc(room.sides[t].name)}이(가) 선물을 고르는 중…</div>`;
     } else {
-      const what = { roll: '주사위를 굴리는 중', rerollAsk: '다시 굴릴지 고르는 중', buy: '가게를 보는 중', letter: '봉인할 카드를 고르는 중', giftTarget: '상대를 고르는 중', raid: '가시 습격 상대를 고르는 중' }[ph] || '';
+      const what = { roll: '주사위를 굴리는 중', rerollAsk: '다시 굴릴지 고르는 중', buy: '가게를 보는 중', letter: '봉인할 카드를 고르는 중', giftTarget: '상대를 고르는 중', raid: '가시 습격 상대를 고르는 중', move: '이사할 카드를 고르는 중', shower: '소나기 효과를 고르는 중' }[ph] || '';
       actions = `<div class="note">${curSid === sid && team ? '팀원 ' : ''}${esc(rollerName)}${team && curSid !== sid ? '(' + esc(cur.name) + ')' : ''}의 차례 · ${what}…</div>`;
     }
-    if (isAway(room) && !(myTurn && ph !== 'gift') && !(ph === 'gift' && room.turn.pending.target === sid)) {
-      const who = ph === 'gift' ? room.sides[room.turn.pending.target].name : rollerName;
+    const pl = room.players[S.uid];
+    if (pl && pl.persona === 'smart' && curSid === sid && pl.predictTurn !== room.turnNo && (ph === 'roll' || ph === 'buy')) {
+      actions += `<div class="acts"><button class="btn ghost small" onclick="Dubong.predOpen()">🤓 상대 다음 주사위 예측하기</button></div>`;
+    } else if (pl && pl.predict && pl.predict.target) {
+      actions += `<div class="note small">🤓 ${esc(room.sides[pl.predict.target] ? room.sides[pl.predict.target].name : '')}의 다음 주사위를 ${pl.predict.num}(으)로 예측 중</div>`;
+    }
+    const waitSid = ph === 'gift' ? room.turn.pending.target : ph === 'mole' ? room.turn.pending.owner : null;
+    if (isAway(room) && !(myTurn && !waitSid) && waitSid !== sid) {
+      const who = waitSid ? room.sides[waitSid].name : rollerName;
       actions += `<div class="acts"><button class="btn ghost small" onclick="Dubong.skip()">${esc(who)} 자리 비움 · 대신 진행</button></div>`;
     }
     return diceHtml + actions;
@@ -544,8 +621,8 @@
       const fr = room.firstRoll;
       return fr.contenders.some(u => !fr.rolls[u] && (idle || (room.players[u] && room.players[u].online === false)));
     }
-    if (ph === 'gift') {
-      const t = room.sides[room.turn.pending.target];
+    if (ph === 'gift' || ph === 'mole') {
+      const t = room.sides[ph === 'gift' ? room.turn.pending.target : room.turn.pending.owner];
       return idle || t.members.every(u => room.players[u] && room.players[u].online === false);
     }
     const p = room.players[R.currentUid(room)];
@@ -574,6 +651,50 @@
   }
 
   function renderPending(room, sid, myTurn, ph) {
+    const pl = room.players[S.uid];
+    if (ph === 'first' && pl && !pl.mission) {
+      return `<div class="panel"><div class="panel-h">비밀 미션 고르기 · 상대는 내 미션을 몰라요</div><div class="ms-grid">` +
+        pl.missionOffer.map(id => { const M = R.MISSIONS[id]; return `<button class="ms-card" onclick="Dubong.mission('${id}')"><span class="ms-ic">${M.icon}</span><b>${esc(M.name)}</b><small>${esc(M.text)}</small><span class="ms-rw">${COIN} +${M.reward}</span></button>`; }).join('') + `</div></div>`;
+    }
+    if (S.pred && pl && pl.persona === 'smart' && R.currentSid(room) === sid && pl.predictTurn !== room.turnNo) {
+      const opps = room.order.filter(s => s !== sid);
+      if (!S.pred.target && opps.length === 1) S.pred.target = opps[0];
+      let h = `<div class="panel"><div class="panel-h">🤓 예측하기 · 맞히면 밀웜 +3</div>`;
+      if (opps.length > 1) h += `<div class="acts">${opps.map(s => `<button class="btn ${S.pred.target === s ? '' : 'ghost'} small" onclick="Dubong.predTarget('${s}')">${esc(room.sides[s].name)}</button>`).join('')}</div>`;
+      h += `<div class="muted small">${S.pred.target ? esc(room.sides[S.pred.target].name) + '이(가) 다음에 굴릴 주사위 합' : '상대를 먼저 골라주세요'}</div><div class="num-grid">` +
+        Array.from({ length: 12 }, (_, i) => i + 1).map(v => `<button class="numb${S.pred.num === v ? ' on' : ''}" onclick="Dubong.predNum(${v})">${v}</button>`).join('') +
+        `</div><div class="acts"><button class="btn ghost small" onclick="Dubong.predClose()">취소</button><button class="btn gold wide" ${S.pred.target && S.pred.num ? '' : 'disabled'} onclick="Dubong.predSend()">${S.pred.num ? S.pred.num + '(으)로 예측하기' : '숫자를 골라주세요'}</button></div></div>`;
+      return h;
+    }
+    if (ph === 'mole' && room.turn.pending.owner === sid) {
+      const t = room.sides[R.currentSid(room)];
+      const avail = R.sealableCards(t);
+      const need = Math.min(room.turn.pending.count, avail.reduce((a, id) => a + R.activeCount(t, id), 0));
+      return `<div class="panel"><div class="panel-h">두더지 · ${esc(t.name)}의 카드 ${need}장 봉인 (그 사람 다음 차례까지)</div><div class="pick-grid">` +
+        avail.map(id => { const picked = S.mole.filter(x => x === id).length; return pickTile(id, `Dubong.molePick('${id}')`, `봉인 가능 ${R.activeCount(t, id)}장${picked ? ` · 선택 ${picked}` : ''}`, picked); }).join('') +
+        `</div><div class="acts"><button class="btn ghost small" onclick="Dubong.moleReset()">다시 고르기</button><button class="btn wide" ${S.mole.length === need ? '' : 'disabled'} onclick="Dubong.moleSend()">봉인하기</button></div></div>`;
+    }
+    if (myTurn && ph === 'move') {
+      const curSid = R.currentSid(room);
+      const opps = room.order.filter(s => s !== curSid && R.tradable(room.sides[s]).length);
+      S.mv = S.mv || { target: opps.length === 1 ? opps[0] : null, their: null, mine: null };
+      const M = S.mv, me = room.sides[curSid];
+      let h = `<div class="panel"><div class="panel-h">이사 · 맞바꿀 상대</div><div class="acts">` +
+        opps.map(s => `<button class="btn ${M.target === s ? '' : 'ghost'} small" onclick="Dubong.mvTarget('${s}')">${esc(room.sides[s].name)}</button>`).join('') + `</div>`;
+      if (M.target) {
+        const t = room.sides[M.target];
+        h += `<div class="panel-h">상대 카드 1장 (가져올 카드)</div><div class="pick-grid">` + R.tradable(t).map(id => pickTile(id, `Dubong.mvTheir('${id}')`, `보유 ${t.cards[id]}장`, M.their === id)).join('') + `</div>`;
+        h += `<div class="panel-h">내 카드 1장 (줄 카드)</div><div class="pick-grid">` + R.tradable(me).map(id => pickTile(id, `Dubong.mvMine('${id}')`, `보유 ${me.cards[id]}장`, M.mine === id)).join('') + `</div>`;
+      }
+      return h + `<div class="acts"><button class="btn gold wide" ${M.target && M.their && M.mine ? '' : 'disabled'} onclick="Dubong.mvSend()">${M.their && M.mine ? esc(R.CARDS[M.mine].name) + ' ↔ ' + esc(R.CARDS[M.their].name) + ' 맞바꾸기' : '카드를 골라주세요'}</button></div></div>`;
+    }
+    if (myTurn && ph === 'shower') {
+      const curSid = R.currentSid(room);
+      const opps = room.order.filter(s => s !== curSid);
+      return `<div class="panel"><div class="panel-h">소나기 · 효과 1개 고르기</div>
+        <button class="opt-card" onclick="Dubong.shower('water')"><b>💧 내 #물가 카드 1.5배</b><small>내 차례 2번 동안 #물가 카드 수입 1.5배 (반올림)</small></button>
+        ${opps.map(s => `<button class="opt-card" onclick="Dubong.shower('dry','${s}')"><b>🌧️ ${esc(room.sides[s].name)}의 #숲 카드 무효</b><small>그쪽 차례 2번 동안 #숲 카드와 열매 저장고·밀웜 농장이 쉬어요</small></button>`).join('')}</div>`;
+    }
     if (myTurn && ph === 'letter') {
       const L = S.letter;
       const curSid = R.currentSid(room);
@@ -639,20 +760,33 @@
       const canAct = R.currentUid(room) === S.uid && room.turn.phase === 'buy';
       const next = R.STAGES[me.stage + 1];
       const lvWhy = R.canLevelUp(room, S.uid);
-      const lvCost = next ? R.levelCost(me, me.stage + 1) : 0;
-      let h = `<div class="sheet-h"><h2>간식 가게</h2><span class="coins">${COIN}<b>${me.coins}</b></span><button class="x" aria-label="닫기" onclick="Dubong.closeSheet()">×</button></div>`;
-      if (next) h += `<div class="lvrow"><img src="${IMG}stage${me.stage + 1}.webp" alt=""><div class="grow"><span class="muted">다음 성장</span><b>${esc(next.name)}</b><span class="muted">${esc(next.ability)}</span></div>
-        <button class="btn gold" ${canAct && !lvWhy ? '' : 'disabled'} onclick="${me.stage + 1 >= 5 ? 'Dubong.levelUp()' : 'Dubong.openAbility()'}">${me.coins < lvCost ? `${lvCost} · ${lvCost - me.coins} 부족` : `성장 ${lvCost}`}</button></div>`;
-      h += `<div class="shop-list">` + R.CARD_ORDER.map(id => {
+      const lvCost = next ? R.levelCost(me, me.stage + 1, room) : 0;
+      const tab = S.shopTab;
+      const tabs = [['market', '시장 ' + room.market.slots.filter(Boolean).length], ['special', '특수 카드'], ['grow', '성장']];
+      let h = `<div class="sheet-h"><h2>간식 가게</h2><span class="coins">${COIN}<b>${me.coins}</b></span><button class="x" aria-label="닫기" onclick="Dubong.closeSheet()">×</button></div>
+        <div class="tabs">${tabs.map(([k, l]) => `<button class="tab${tab === k ? ' on' : ''}" onclick="Dubong.shopTab('${k}')">${l}</button>`).join('')}</div>`;
+      const tile = (id, slot, extra) => {
         const c = R.CARDS[id];
         const why = R.canBuy(room, S.uid, id);
-        const left = room.market[id] || 0;
-        return `<div class="shop-row${why ? ' dim' : ''}">
-          <div class="thumb" style="--c:${TYPE_COLOR[c.type]}"><img src="${IMG}${id}.webp" alt=""><span>${diceLabel(id)}</span></div>
-          <div class="grow"><b>${esc(c.name)}</b> <span class="tag" style="--c:${TYPE_COLOR[c.type]}">${TYPE_LABEL[c.type]}</span><br><span class="muted">${esc(c.text)}</span><br><span class="muted small">보유 ${me.cards[id] || 0} · 남은 ${left}${c.tags.length ? ' · #' + c.tags.join(' #') : ''}</span></div>
-          <button class="btn small" ${canAct && !why ? '' : 'disabled'} title="${esc(why || '')}" onclick="Dubong.buy('${id}')">${R.priceOf(me, id) < c.cost ? `<s>${c.cost}</s> ` : ''}${R.priceOf(me, id)}</button></div>`;
-      }).join('') + `</div>`;
-      if (!canAct) h += `<div class="muted small center">${room.mode === 'team' ? '우리 팀 차례에 주사위를 굴린 사람이 살 수 있어요.' : '내 차례에 주사위를 굴린 뒤 살 수 있어요.'}</div>`;
+        const price = R.priceOf(me, id);
+        return `<div class="mk-card${why ? ' dim' : ''}" style="--c:${TYPE_COLOR[c.type]}">
+          <div class="mk-img"><img src="${IMG}${id}.webp" alt=""><span class="mk-dice">${diceLabel(id)}</span><span class="mk-type">${TYPE_LABEL[c.type]}</span>${me.cards[id] ? `<span class="mk-own">보유 ${me.cards[id]}</span>` : ''}</div>
+          <div class="mk-name">${esc(c.name)}${c.tags.length ? ` <small>#${c.tags.join(' #')}</small>` : ''}</div>
+          <div class="mk-text">${esc(c.text)}${extra ? `<br><span class="muted">${extra}</span>` : ''}</div>
+          <button class="btn small mk-buy" ${canAct && !why ? '' : 'disabled'} title="${esc(why || '')}" onclick="Dubong.buy('${id}'${slot != null ? ',' + slot : ''})">${COIN} ${price}</button></div>`;
+      };
+      if (tab === 'market') {
+        h += `<div class="mk-grid">` + room.market.slots.map((id, i) => id ? tile(id, i) : `<div class="mk-card empty">빈 자리<br><small>카드 더미가 다 떨어졌어요</small></div>`).join('') + `</div>
+          <div class="muted small center">사면 그 자리에 새 카드가 나와요 · 남은 카드 더미 ${room.market.deck.length}장</div>`;
+      } else if (tab === 'special') {
+        h += `<div class="muted small" style="margin-bottom:8px">주사위 6에 발동 · 한 게임에 1장만 가질 수 있어요${me.special ? ` (보유: ${esc(R.CARDS[me.special].name)})` : ''}</div><div class="mk-grid">` +
+          R.CARD_ORDER.filter(id => R.CARDS[id].type === 'purple').map(id => tile(id, null, `남은 ${room.market.special[id] || 0}장`)).join('') + `</div>`;
+      } else {
+        if (next) h += `<div class="lvrow big"><img src="${IMG}stage${me.stage + 1}.webp" alt=""><div class="grow"><span class="muted">다음 성장</span><b>${esc(next.name)}</b><span class="muted">${esc(next.ability)}${R.seasonOf(room) && R.seasonIdx(room) === 2 ? ' · 가을 할인 -2' : ''}</span></div>
+          <button class="btn gold" ${canAct && !lvWhy ? '' : 'disabled'} onclick="${me.stage + 1 >= 5 ? 'Dubong.levelUp()' : 'Dubong.openAbility()'}">${me.coins < lvCost ? `${lvCost} · ${lvCost - me.coins} 부족` : `성장 ${lvCost}`}</button></div>`;
+        h += `<div class="muted small">${R.STAGES.slice(1).map((st, i) => `${i + 1}. ${esc(st.name)}${i ? ' ' + R.levelCost(me, i + 1, room) : ''}`).join(' → ')}</div>`;
+      }
+      if (!canAct) h += `<div class="muted small center" style="margin-top:8px">${room.mode === 'team' ? '우리 팀 차례에 주사위를 굴린 사람이 살 수 있어요.' : '내 차례에 주사위를 굴린 뒤 살 수 있어요.'}</div>`;
       sh.querySelector('.sheet-body').innerHTML = h;
     } else if (S.sheet === 'ability') {
       const me = room.sides[sid];
@@ -660,7 +794,7 @@
       const canAct = R.currentUid(room) === S.uid && room.turn.phase === 'buy' && next && me.stage + 1 < 5;
       if (!canAct) { S.sheet = 'shop'; return renderSheet(); }
       const pick = S.abilityPick;
-      const cost = R.levelCost(me, me.stage + 1);
+      const cost = R.levelCost(me, me.stage + 1, room);
       const needTag = pick === 'focus' && !S.focusPick;
       sh.querySelector('.sheet-body').innerHTML = `<div class="sheet-h"><h2>${esc(next.name)}(으)로 성장</h2><button class="x" aria-label="닫기" onclick="Dubong.openShop()">×</button></div>
         <div class="muted" style="margin-bottom:10px">얻을 능력을 1개 골라요. 같은 능력은 한 번만 가질 수 있어요. (주사위 2개·비상금은 기본 규칙)</div>
@@ -674,7 +808,7 @@
       const p = room.sides[S.sheet.side];
       if (!p) { S.sheet = null; sh.classList.remove('show'); return; }
       sh.querySelector('.sheet-body').innerHTML = `<div class="sheet-h"><h2>${esc(p.name)}의 두봉이 집</h2><button class="x" aria-label="닫기" onclick="Dubong.closeSheet()">×</button></div>
-        <div class="lvrow"><img src="${IMG}stage${p.stage}.webp" alt=""><div class="grow"><b>${esc(R.STAGES[p.stage].name)}</b>${room.mode === 'team' ? `<span class="muted">${esc(membersLabel(room, S.sheet.side))}</span>` : ''}${stageBar(p.stage)}<span class="muted">밀웜 ${p.coins}${p.special ? ' · 특수: ' + esc(R.CARDS[p.special].name) : ''}</span>${abilityChips(p)}</div></div>
+        <div class="lvrow"><img src="${IMG}stage${p.stage}.webp" alt=""><div class="grow"><b>${esc(R.STAGES[p.stage].name)}</b>${room.mode === 'team' ? `<span class="muted">${esc(membersLabel(room, S.sheet.side))}</span>` : ''}${stageBar(p.stage)}<span class="muted">밀웜 ${p.coins}${p.special ? ' · 특수: ' + esc(R.CARDS[p.special].name) : ''}</span>${abilityChips(p)}<span class="abils">${p.members.map(u => room.players[u] && R.PERSONAS[room.players[u].persona] ? `<span class="abil persona-chip">${R.PERSONAS[room.players[u].persona].icon} ${esc(pname(room, u))}: ${esc(R.PERSONAS[room.players[u].persona].name)}</span>` : '').join('')}${p.showerBoost > 0 ? '<span class="abil">🌧️ #물가 1.5배</span>' : ''}${p.drought > 0 ? '<span class="abil warn">🌧️ #숲 쉬는 중</span>' : ''}</span></div></div>
         <div class="village">${renderVillage(p)}</div>`;
     }
   }
@@ -701,9 +835,32 @@
     rollFirst() { act(r => R.rollFirst(r, S.uid)); },
     roll(n) { act(r => R.roll(r, S.uid, n)); },
     pass() { S.sheet = null; act(r => R.pass(r, S.uid)); },
-    buy(id) { S.sheet = null; act(r => R.buy(r, S.uid, id)); },
+    buy(id, slot) { S.sheet = null; act(r => R.buy(r, S.uid, id, slot)); },
+    shopTab(t) { S.shopTab = t; render(); },
+    persona(k) { lobbyTx(r => R.setProfile(r, S.uid, { persona: k })); },
+    seasons(on) { lobbyTx(r => R.setSeasons(r, S.uid, on)); },
+    mission(id) { act(r => R.chooseMission(r, S.uid, id)); },
+    predOpen() { S.pred = { target: null, num: null }; render(); },
+    predClose() { S.pred = null; render(); },
+    predTarget(s) { S.pred.target = s; render(); },
+    predNum(v) { S.pred.num = v; render(); },
+    predSend() { const P = S.pred; S.pred = null; act(r => R.predict(r, S.uid, P.target, P.num)); },
+    molePick(id) {
+      const p = S.room.turn.pending, t = S.room.sides[R.currentSid(S.room)];
+      const need = Math.min(p.count, R.sealableCards(t).reduce((a, x) => a + R.activeCount(t, x), 0));
+      if (S.mole.length >= need) S.mole = [];
+      if (S.mole.filter(x => x === id).length < R.activeCount(t, id)) S.mole.push(id);
+      render();
+    },
+    moleReset() { S.mole = []; render(); },
+    moleSend() { const m = S.mole.slice(); act(r => R.respondMole(r, S.uid, m)); },
+    mvTarget(s) { S.mv = { target: s, their: null, mine: S.mv ? S.mv.mine : null }; render(); },
+    mvTheir(id) { S.mv.their = id; render(); },
+    mvMine(id) { S.mv.mine = id; render(); },
+    mvSend() { const M = S.mv; act(r => R.chooseMove(r, S.uid, M.target, M.their, M.mine)); },
+    shower(opt, s) { act(r => R.chooseShower(r, S.uid, opt, s)); },
     levelUp() { const a = S.abilityPick, t = S.focusPick; S.sheet = null; S.abilityPick = null; S.focusPick = null; act(r => R.levelUp(r, S.uid, a, t)); },
-    openAbility() { S.sheet = 'ability'; S.abilityPick = null; S.focusPick = null; render(); },
+    openAbility() { S.sheet = 'ability'; S.sheetFrom = 'ability'; S.abilityPick = null; S.focusPick = null; render(); },
     abilityPick(a) { S.abilityPick = a; if (a !== 'focus') S.focusPick = null; render(); },
     focusPick(t) { S.focusPick = t; render(); },
     raidPick(s) { S.raid = S.raid.includes(s) ? S.raid.filter(x => x !== s) : (S.raid.length >= 2 ? [S.raid[1], s] : S.raid.concat(s)); render(); },
@@ -725,7 +882,7 @@
     },
     letterReset() { S.letter.picks = []; render(); },
     letterSend() { const L = S.letter; act(r => R.chooseLetter(r, S.uid, L.target, L.picks.slice())); },
-    openShop() { S.sheet = 'shop'; render(); },
+    openShop() { S.sheet = 'shop'; if (S.sheetFrom !== 'ability') S.shopTab = 'market'; S.sheetFrom = null; render(); },
     openSide(s) { S.sheet = { side: s }; render(); },
     closeSheet() { S.sheet = null; render(); },
     overlayNext() { Overlay.next(); }
