@@ -12,6 +12,7 @@
     stream:   { name: '개울가',      type: 'blue',   dice: [9],      cost: 6,  tags: ['물가'], gain: 5, text: '누구 차례든 밀웜 5' },
     berry:    { name: '딸기 덤불',   type: 'blue',   dice: [10],     cost: 3,  tags: ['숲'],   gain: 3, text: '누구 차례든 밀웜 3' },
     basket:   { name: '간식 바구니', type: 'green',  dice: [2, 3],   cost: 1,  tags: ['간식'], gain: 1, text: '내 차례에 밀웜 1' },
+    walk:     { name: '산책길',      type: 'blue',   dice: [3, 4],   cost: 0,  tags: [],       gain: 1, starter: true, text: '누구 차례든 밀웜 1 (시작 카드, 가게에 없음)' },
     pond:     { name: '연못',        type: 'blue',   dice: [3],      cost: 2,  tags: ['물가'], gain: 1, text: '누구 차례든 밀웜 1' },
     swing:    { name: '그네',        type: 'blue',   dice: [5],      cost: 2,  tags: ['놀이'], gain: 1, text: '누구 차례든 밀웜 1' },
     slide:    { name: '미끄럼틀',    type: 'blue',   dice: [7],      cost: 3,  tags: ['놀이'], gain: 2, text: '누구 차례든 밀웜 2' },
@@ -38,7 +39,7 @@
     move:     { name: '이사',        type: 'purple', dice: [6],      cost: 10, tags: [], text: '내 카드 1장과 상대 카드 1장을 맞바꿈 (특수 카드 제외)' },
     shower:   { name: '소나기',      type: 'purple', dice: [6],      cost: 10, tags: [], text: '골라서 발동: 내 #물가 효과 1.5배 (내 차례 2번) 또는 상대 #숲 카드 무효 (상대 차례 2번)' }
   };
-  const CARD_ORDER = ['leaf', 'worm', 'mouse', 'basket', 'pond', 'raccoon', 'crow', 'ball', 'moss', 'swing', 'fox', 'festival', 'letter', 'gift', 'move', 'shower', 'farm', 'slide', 'apple', 'oven', 'bath', 'squirrel', 'stream', 'playground', 'cat', 'magpie', 'berry', 'hive', 'pantry', 'mole', 'otter'];
+  const CARD_ORDER = ['leaf', 'worm', 'mouse', 'basket', 'walk', 'pond', 'raccoon', 'crow', 'ball', 'moss', 'swing', 'fox', 'festival', 'letter', 'gift', 'move', 'shower', 'farm', 'slide', 'apple', 'oven', 'bath', 'squirrel', 'stream', 'playground', 'cat', 'magpie', 'berry', 'hive', 'pantry', 'mole', 'otter'];
   const FOREST_SYNERGY = ['pantry', 'farm'];   // 소나기 가뭄에 같이 멈추는 #숲 시너지 카드
   const STAGES = [
     null,
@@ -97,7 +98,7 @@
   const SPROUT_DISCOUNT = 3;
   const TEAMS = { A: { name: '주황팀', color: '#C4501F' }, B: { name: '파랑팀', color: '#2F6FDB' } };
   const START_COINS = 3;
-  const START_CARDS = { leaf: 1, basket: 1 };
+  const START_CARDS = { leaf: 1, basket: 1, walk: 1 };
   const SUPPLY_BY_SIDES = { 2: 3, 3: 4, 4: 5 };      // 일반 카드 종류별 수량 (보드 수 기준)
   const SPECIAL_BY_SIDES = { 2: 1, 3: 2, 4: 2 };     // 특수 카드 종류별 수량
   const SEAL_TURNS = 2;
@@ -296,7 +297,7 @@
     room.order = Object.keys(room.sides);
     const n = room.order.length;
     const deck = [];
-    for (const id of CARD_ORDER) if (CARDS[id].type !== 'purple') for (let i = 0; i < SUPPLY_BY_SIDES[n]; i++) deck.push(id);
+    for (const id of CARD_ORDER) if (CARDS[id].type !== 'purple' && !CARDS[id].starter) for (let i = 0; i < SUPPLY_BY_SIDES[n]; i++) deck.push(id);
     shuffle(deck, rng);
     const special = {};
     for (const id of CARD_ORDER) if (CARDS[id].type === 'purple') special[id] = SPECIAL_BY_SIDES[n];
@@ -395,7 +396,6 @@
     requireTurn(room, uid, 'roll');
     const sid = currentSid(room);
     const me = room.sides[sid];
-    if (me.coins === 0 && !room.turn.savingsGiven) { me.coins = 1; room.turn.savingsGiven = true; addLog(room, `${me.name}의 비상금: 밀웜이 0개라 1개 받았어요`, 'gain'); }
     const count = numDice === 2 ? 2 : 1;
     const dice = rollDice(count, rng);
     if (canReroll(me) && !room.turn.rerolled) {
@@ -454,7 +454,6 @@
           lines.push(`${pl.name}의 예측 적중! (${sum}) 밀웜 +${SMART_REWARD}`);
         } else lines.push(`${pl.name}의 예측 ${pl.predict.num} → 빗나감`);
       }
-      pl.predict = null;
     }
 
     // 1) 장난: 굴린 보드 바로 앞 보드부터 거꾸로. 굴린 쪽 밀웜이 바닥나면 더 못 가져감
@@ -590,6 +589,9 @@
       t.pending = q; t.phase = q.type; return room;
     }
     t.pending = null; t.phase = 'buy';
+    t.buyAt = Date.now();
+    const me = room.sides[mySid];
+    if (me.coins === 0 && !t.savingsGiven) { me.coins = 1; t.savingsGiven = true; addLog(room, `${me.name}의 비상금: 정산 후 밀웜이 0개라 1개 받았어요`, 'gain'); }
     return room;
   }
   const afterSpecial = nextPending;
@@ -635,13 +637,12 @@
     if (!pl || pl.persona !== 'smart') fail('똑똑이만 예측할 수 있어요.');
     const sid = sideOf(room, uid);
     if (sid !== currentSid(room)) fail('내 차례에만 예측할 수 있어요.');
-    if (pl.predictTurn === room.turnNo) fail('이번 차례에는 이미 예측했어요.');
     if (!room.order.includes(targetSid) || targetSid === sid) fail('예측할 상대를 골라주세요.');
     const v = Number(num);
     if (!(v >= 1 && v <= 12)) fail('1~12 중에서 골라주세요.');
     pl.predict = { target: targetSid, num: v };
     pl.predictTurn = room.turnNo;
-    addLog(room, `${pl.name}이(가) ${sideName(room, targetSid)}의 다음 주사위를 예측했어요`, 'special');
+    addLog(room, `${pl.name}이(가) ${sideName(room, targetSid)}의 주사위 예측을 정했어요 (바꾸기 전까지 유지)`, 'special');
     return room;
   }
 
@@ -694,14 +695,14 @@
     const mySid = currentSid(room);
     const me = room.sides[mySid];
     if (option === 'water') {
-      me.showerBoost = SHOWER_BOOST;
-      addLog(room, `소나기! ${me.name}의 #물가 카드 효과 1.5배 (내 차례 2번 동안)`, 'special');
+      me.showerBoost = me.showerBoost > 0 ? me.showerBoost + (SHOWER_BOOST - 1) : SHOWER_BOOST;
+      addLog(room, `소나기! ${me.name}의 #물가 카드 효과 1.5배 (내 차례 ${me.showerBoost - 1}번 남음)`, 'special');
     } else if (option === 'dry') {
       const opps = otherSides(room, mySid);
       const tsid = opps.length === 1 ? opps[0] : targetSid;
       if (!opps.includes(tsid)) fail('상대를 골라주세요.');
-      room.sides[tsid].drought = SHOWER_DRY;
-      addLog(room, `소나기! ${sideName(room, tsid)}의 #숲 카드가 상대 차례 2번 동안 쉬어요`, 'special');
+      room.sides[tsid].drought = (room.sides[tsid].drought || 0) + SHOWER_DRY;
+      addLog(room, `소나기! ${sideName(room, tsid)}의 #숲 카드가 그쪽 차례 ${room.sides[tsid].drought}번 동안 쉬어요`, 'special');
     } else fail('효과를 골라주세요.');
     return nextPending(room);
   }
@@ -863,6 +864,15 @@
       return room;
     }
     return endTurn(room);
+  }
+
+  const BUY_SECONDS = 15;
+  function timeoutPass(room, uid, now) {
+    normalize(room);
+    if (room.status !== 'playing' || !room.turn || room.turn.phase !== 'buy') fail('지금은 넘길 수 없어요.');
+    if (!room.turn.buyAt || (now || Date.now()) - room.turn.buyAt < BUY_SECONDS * 1000) fail('아직 시간이 남았어요.');
+    addLog(room, `${nameOf(room, currentUid(room))}의 시간 초과 · 자동으로 넘겼어요`, 'system');
+    return pass(room, currentUid(room));
   }
 
   function pass(room, uid) {
@@ -1042,7 +1052,7 @@
 
   const api = {
     CARDS, CARD_ORDER, STAGES, ABILITIES, ABILITY_ORDER, FOCUS_TAGS, TEAMS, PERSONAS, PERSONA_ORDER, MISSIONS, MISSION_ORDER, SEASONS, SEASON_ROUNDS, MARKET_SLOTS,
-    seasonOf, seasonIdx, setSeasons, chooseMission, predict, respondMole, chooseMove, chooseShower, tradable, tagCount, personaCount, has, priceOf, levelCost, abilityChoices, raidAmount, chooseRaid, canGiveCard, keepRoll, reroll, canReroll, START_COINS, START_CARDS, SUPPLY_BY_SIDES, SPECIAL_BY_SIDES, MAX_PLAYERS, RuleError,
+    seasonOf, seasonIdx, setSeasons, timeoutPass, BUY_SECONDS, chooseMission, predict, respondMole, chooseMove, chooseShower, tradable, tagCount, personaCount, has, priceOf, levelCost, abilityChoices, raidAmount, chooseRaid, canGiveCard, keepRoll, reroll, canReroll, START_COINS, START_CARDS, SUPPLY_BY_SIDES, SPECIAL_BY_SIDES, MAX_PLAYERS, RuleError,
     normalize, createRoom, joinRoom, leaveRoom, setMode, setProfile, teamCheck, startGame, rollFirst, backToLobby,
     roll, resolveRoll, chooseLetter, chooseGiftTarget, respondGift, autoGift,
     buy, canBuy, levelUp, canLevelUp, pass, skipAway, forfeit,

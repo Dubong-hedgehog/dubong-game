@@ -22,7 +22,7 @@ window.DUBONG_MOCK = new URLSearchParams(location.search).get('mock') === '1';
 <script src="https://www.gstatic.com/firebasejs/12.17.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.17.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.17.1/firebase-database-compat.js"></script>
-<script src="firebase-config.js?v=20261229a"></script>
+<script src="firebase-config.js?v=20261229b"></script>
 <style>
 :root { --bg:#F7F0E3; --card:#FFFCF6; --line:#EADFCB; --ink:#2E241C; --muted:#5F5245; --brown:#7A4E2D; --brown2:#93633F; --green:#2F6B3A; --gold:#F2C94C; }
 * { box-sizing: border-box; }
@@ -314,6 +314,17 @@ body.seasonal #scr-game { background: rgba(247,240,227,.55); }
 .mk-buy { width: 100%; min-height: 38px; display: flex; align-items: center; justify-content: center; gap: 4px; }
 .mk-buy .coin { width: 16px; height: 16px; }
 .lvrow.big img { width: 96px; }
+
+.tagsum { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 4px 0; }
+.tagsum .ts-l { font-size: 11px; font-weight: 700; color: var(--muted); margin-right: 2px; }
+.tagsum .ts { font-size: 11px; background: #E6F0F7; color: #1F4D6B; border-radius: 8px; padding: 2px 7px; }
+.tagsum .ts b { font-size: 12px; }
+.tagsum .ts.zero { background: #F1ECE3; color: #9A8B78; }
+.timer-row { font-size: 13px; color: #FFF8EC; margin-top: 4px; }
+.timer-row b, .timer-mini b { font-family: 'Jua', sans-serif; font-size: 16px; color: var(--gold); }
+.timer-row.dark { color: var(--muted); margin: 0 0 6px; }
+.timer-row.dark b { color: #B5651D; }
+.mk-text .syn { color: #1F4D6B; font-weight: 700; }
 </style>
 </head>
 <body>
@@ -409,8 +420,8 @@ if (window.DUBONG_INAPP) {
 <div class="sheet" id="sheet" onclick="if(event.target===this)Dubong.closeSheet()"><div class="sheet-body"></div></div>
 <div class="overlay" id="overlay"></div>
 
-<script src="js/sound.js?v=20261229a"></script>
-<script src="js/rules.js?v=20261229a"></script>
-<script src="js/game.js?v=20261229a"></script>
+<script src="js/sound.js?v=20261229b"></script>
+<script src="js/rules.js?v=20261229b"></script>
+<script src="js/game.js?v=20261229b"></script>
 </body>
 </html>
