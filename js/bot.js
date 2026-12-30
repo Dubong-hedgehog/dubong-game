@@ -60,14 +60,38 @@
   }
 
   function bestMode(room, sid, cards) {
-    const e1 = roundEV(room, sid, cards, 1), e2 = roundEV(room, sid, cards, 2);
+    const e1 = roundEV(room, sid, cards, 1) - theftOnMyRoll(room, sid, cards, 1);
+    const e2 = roundEV(room, sid, cards, 2) - theftOnMyRoll(room, sid, cards, 2);
     const dbl = R.has(room.sides[sid], 'doubles') ? 0.3 : 0;
     return e2 + dbl > e1 ? { mode: 2, ev: e2 } : { mode: 1, ev: e1 };
   }
 
-  // 내 차례에 굴릴 때 기대 수입 (주사위 개수 정할 때)
+  // 내가 굴릴 때 상대 장난 카드에 뺏길 기대값
+  function theftOnMyRoll(room, sid, cards, mode) {
+    const me = room.sides[sid];
+    let loss = 0;
+    for (const o of room.order) {
+      if (o === sid) continue;
+      const os = room.sides[o];
+      for (const id of Object.keys(os.cards)) {
+        const c = C[id];
+        if (!c || c.type !== 'red') continue;
+        const n = R.activeCount(os, id);
+        if (!n) continue;
+        let per = c.steal || 0;
+        if (c.richSteal) per = me.coins >= c.richMin ? c.richSteal : c.steal;
+        if (c.foxSteal) per = me.stage > os.stage ? c.foxSteal : c.steal;
+        if (c.stealPerTag) per = Math.min(c.stealMax, tagN(cards, c.stealPerTag));
+        if (c.seal) per = 1.5;
+        loss += n * per * c.dice.reduce((a, d) => a + P(mode, d), 0);
+      }
+    }
+    return Math.min(loss, me.coins + 2);
+  }
+
+  // 내 차례에 굴릴 때 기대 수입 (주사위 개수 정할 때) — 상대 장난 카드 피해까지 뺌
   function ownTurnEV(room, sid, cards, mode) {
-    let ev = 0;
+    let ev = -theftOnMyRoll(room, sid, cards, mode);
     for (const id of Object.keys(cards)) {
       const c = C[id];
       if (!c || (c.type !== 'blue' && c.type !== 'green')) continue;
@@ -77,12 +101,61 @@
     return ev;
   }
 
-  function cardValue(room, sid, id) {
+  // 상대가 얼마나 이기기 직전인지 (높을수록 위험)
+  function threat(room, s) {
+    const x = room.sides[s];
+    const need = Math.max(0, R.levelCost(x, Math.min(5, x.stage + 1), room) - x.coins);
+    return x.stage * 12 + Math.min(x.coins, 40) * 0.5 - need * 0.3 + bestMode(room, s, x.cards).ev;
+  }
+  function leader(room, sid) {
+    return room.order.filter(s => s !== sid).sort((a, b) => threat(room, b) - threat(room, a))[0];
+  }
+
+  // 비밀 미션 진행도 (0~1)
+  function missionProgress(room, sid, cards, pl) {
+    const m = pl && !pl.missionDone ? pl.mission : null;
+    if (!m) return 0;
+    const need = { forest: ['숲', 4], water: ['물가', 3], snack: ['간식', 3], play: ['놀이', 3] }[m];
+    if (need) return Math.min(1, tagN(cards, need[0]) / need[1]);
+    if (m === 'collector') return Math.min(1, Object.keys(cards).filter(id => cards[id] > 0).length / 7);
+    if (m === 'prankking') return Math.min(1, (room.sides[sid].stolen || 0) / 10 + Object.keys(cards).reduce((a, id) => a + (C[id] && C[id].type === 'red' ? cards[id] * 0.12 : 0), 0));
+    return 0;
+  }
+
+  function cardValue(room, sid, id, uid) {
     const side = room.sides[sid];
     const base = bestMode(room, sid, side.cards).ev;
     const plus = Object.assign({}, side.cards);
     plus[id] = (plus[id] || 0) + 1;
-    return bestMode(room, sid, plus).ev - base;
+    let v = bestMode(room, sid, plus).ev - base;
+    const c = C[id];
+    // 상대 시너지를 키워주는 카드는 감점 (벌집·들고양이·수달)
+    for (const o of room.order) {
+      if (o === sid) continue;
+      const os = room.sides[o];
+      for (const oid of Object.keys(os.cards)) {
+        const oc = C[oid];
+        if (!oc) continue;
+        const n = R.activeCount(os, oid);
+        if (oc.perTagAll && c.tags.includes(oc.perTagAll)) v -= n * oc.mult * oc.dice.reduce((a, d) => a + P(oppMode(os), d), 0);
+      }
+    }
+    // 1등 견제: 앞선 상대가 자주 굴리는 숫자의 장난 카드는 가산
+    if (c.type === 'red') {
+      const L = leader(room, sid);
+      if (L && room.sides[L].stage >= side.stage) v += 0.4 * c.dice.reduce((a, d) => a + P(oppMode(room.sides[L]), d), 0) * 6;
+    }
+    if (c.type === 'purple' && ['letter', 'festival', 'gift'].includes(id)) {
+      const L = leader(room, sid);
+      if (L && room.sides[L].stage > side.stage) v += 0.5;
+    }
+    // 비밀 미션: 진행도가 오르면 보상 비례 가산
+    const pls = side.members.map(u => room.players[u]).filter(p => p && p.mission && !p.missionDone);
+    for (const pl of pls) {
+      const before = missionProgress(room, sid, side.cards, pl), after = missionProgress(room, sid, plus, pl);
+      if (after > before) v += (after - before) * R.MISSIONS[pl.mission].reward * (after >= 1 ? 0.9 : 0.45);
+    }
+    return v;
   }
 
   const ABILITY_PRIORITY = ['sprout', 'raid', 'focus', 'doubles', 'reroll', 'dgift', 'sniper', 'rest', 'share'];
@@ -124,7 +197,14 @@
     if (ph === 'first') {
       const fr = room.firstRoll;
       if (!pl.mission) {
-        const pick = MISSION_PRIORITY.find(m => pl.missionOffer.includes(m)) || pl.missionOffer[0];
+        const score = m => {
+          const M = R.MISSIONS[m];
+          const avail = t => room.market.slots.concat(room.market.deck).filter(id => id && C[id].tags.includes(t)).length;
+          const need = { forest: ['숲', 4], water: ['물가', 3], snack: ['간식', 3], play: ['놀이', 3] }[m];
+          if (need) { const have = R.tagCount(side, need[0]); return M.reward * (avail(need[0]) >= need[1] - have ? 1 : 0.2) / Math.max(1, need[1] - have); }
+          return M.reward * ({ collector: 0.3, prankking: 0.25, bigshot: 0.15, doubles: 0.35 }[m] || 0.2);
+        };
+        const pick = pl.missionOffer.slice().sort((x, y) => score(y) - score(x))[0];
         return { label: '미션 고르기', run: r => R.chooseMission(r, b, pick) };
       }
       if (fr.contenders.includes(b) && !fr.rolls[b]) return { label: '순서 주사위', run: r => R.rollFirst(r, b) };
@@ -145,7 +225,8 @@
       const t = room.sides[R.currentSid(room)];
       const pool = [];
       R.sealableCards(t).forEach(id => { for (let i = 0; i < R.activeCount(t, id); i++) pool.push(id); });
-      pool.sort((x, y) => C[y].cost - C[x].cost);
+      const rs = R.currentSid(room);
+      pool.sort((x, y) => (payout(room, t.cards, y) + C[y].cost * 0.3) - (payout(room, t.cards, x) + C[x].cost * 0.3));
       const need = Math.min(pend.count, pool.length);
       return { label: '두더지 봉인', run: r => R.respondMole(r, b, pool.slice(0, need)) };
     }
@@ -155,12 +236,13 @@
 
     if (ph === 'roll') {
       if (pl.persona === 'smart' && !pl.predict && opps.length) {
-        const t = opps[0];
+        const t = leader(room, sid) || opps[0];
         const num = oppMode(room.sides[t]) === 2 ? 7 : 4;
         return { label: '예측', run: r => R.predict(r, b, t, num) };
       }
       const e1 = ownTurnEV(room, sid, side.cards, 1), e2 = ownTurnEV(room, sid, side.cards, 2);
-      const n = e2 + (R.has(side, 'doubles') ? 0.3 : 0) > e1 ? 2 : 1;
+      const dblBonus = (R.has(side, 'doubles') ? 0.3 : 0) + (pl.mission === 'doubles' && !pl.missionDone ? 7 / 12 : 0);
+      const n = e2 + dblBonus > e1 ? 2 : 1;
       return { label: `주사위 ${n}개`, run: r => R.roll(r, b, n) };
     }
     if (ph === 'rerollAsk') {
@@ -170,7 +252,7 @@
       return got < exp * 0.6 ? { label: '다시 굴리기', run: r => R.reroll(r, b) } : { label: '이대로', run: r => R.keepRoll(r, b) };
     }
     if (ph === 'letter') {
-      const t = opps.filter(o => R.sealableCards(room.sides[o]).length).sort((x, y) => bestMode(room, y, room.sides[y].cards).ev - bestMode(room, x, room.sides[x].cards).ev)[0];
+      const t = opps.filter(o => R.sealableCards(room.sides[o]).length).sort((x, y) => threat(room, y) - threat(room, x))[0];
       const ts = room.sides[t];
       const pool = [];
       R.sealableCards(ts).forEach(id => { for (let i = 0; i < R.activeCount(ts, id); i++) pool.push(id); });
@@ -179,22 +261,22 @@
     }
     if (ph === 'giftTarget') {
       const co = pend && pend.cardOnly;
-      const t = opps.filter(o => (co ? R.canGiveCard : R.canGive)(room.sides[o])).sort((x, y) => room.sides[y].coins - room.sides[x].coins)[0];
+      const t = opps.filter(o => (co ? R.canGiveCard : R.canGive)(room.sides[o])).sort((x, y) => threat(room, y) - threat(room, x))[0];
       return { label: '선물 상대', run: r => R.chooseGiftTarget(r, b, t) };
     }
     if (ph === 'move') {
       const mine = R.tradable(side).sort((x, y) => C[x].cost - C[y].cost)[0];
       let best = null;
-      for (const o of opps) for (const id of R.tradable(room.sides[o])) if (!best || C[id].cost > C[best.id].cost) best = { o, id };
+      for (const o of opps) for (const id of R.tradable(room.sides[o])) { const sc = cardValue(room, sid, id) + threat(room, o) * 0.02; if (!best || sc > best.sc) best = { o, id, sc }; }
       return { label: '이사', run: r => R.chooseMove(r, b, best.o, best.id, mine) };
     }
     if (ph === 'shower') {
       if (R.tagCount(side, '물가') >= 2) return { label: '소나기 물가', run: r => R.chooseShower(r, b, 'water') };
-      const t = opps.slice().sort((x, y) => R.tagCount(room.sides[y], '숲') - R.tagCount(room.sides[x], '숲'))[0];
+      const t = opps.slice().sort((x, y) => (R.tagCount(room.sides[y], '숲') + threat(room, y) * 0.05) - (R.tagCount(room.sides[x], '숲') + threat(room, x) * 0.05))[0];
       return { label: '소나기 숲', run: r => R.chooseShower(r, b, 'dry', t) };
     }
     if (ph === 'raid') {
-      const t = opps.slice().sort((x, y) => room.sides[y].coins - room.sides[x].coins).slice(0, 2);
+      const t = opps.slice().sort((x, y) => (room.sides[y].coins + threat(room, y) * 0.2) - (room.sides[x].coins + threat(room, x) * 0.2)).slice(0, 2);
       return { label: '가시 습격', run: r => R.chooseRaid(r, b, t) };
     }
     if (ph === 'buy') {
@@ -215,7 +297,7 @@
       for (const id of ids) {
         if (R.canBuy(room, b, id)) continue;
         const price = R.priceOf(side, id);
-        const v = cardValue(room, sid, id);
+        const v = cardValue(room, sid, id, b);
         if (v <= 0) continue;
         const payback = price / v;
         const limit = late ? 3.5 : 9;
@@ -234,7 +316,7 @@
     return null;
   }
 
-  const api = { decide, roundEV, cardValue };
+  const api = { decide, roundEV, cardValue, threat };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.DubongBot = api;
 })(typeof window !== 'undefined' ? window : globalThis);

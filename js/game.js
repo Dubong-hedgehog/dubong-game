@@ -592,7 +592,7 @@
     } else if (myTurn && ph === 'rerollAsk') {
       actions = `<div class="note">다시 굴리기 능력! 이 결과로 할까요?</div><div class="acts"><button class="btn gold" onclick="Dubong.reroll()">다시 굴리기</button><button class="btn green" onclick="Dubong.keepRoll()">이대로 하기</button></div>`;
     } else if (myTurn && ph === 'buy') {
-      actions = `<div class="timer-row">⏱ <b id="buy-timer">${buyLeft(room)}</b>초 안에 고르지 않으면 자동으로 넘겨요</div><div class="acts"><button class="btn green wide" onclick="Dubong.openShop()">간식 가게</button><button class="btn ghost" onclick="Dubong.pass()">넘기기</button></div>`;
+      actions = `${R.hasBot(room) ? '' : `<div class="timer-row">⏱ <b id="buy-timer">${buyLeft(room)}</b>초 안에 고르지 않으면 자동으로 넘겨요</div>`}<div class="acts"><button class="btn green wide" onclick="Dubong.openShop()">간식 가게</button><button class="btn ghost" onclick="Dubong.pass()">넘기기</button></div>`;
     } else if (myTurn && ph === 'letter') {
       actions = `<div class="note">비밀 편지! 아래에서 봉인할 카드를 골라주세요.</div>`;
     } else if (myTurn && ph === 'giftTarget') {
@@ -609,7 +609,7 @@
       actions = t === sid ? `<div class="note">${esc(cur.name)}에게 선물할 것을 골라 "선물하기"를 눌러주세요.${team ? ' (팀원 누구나 가능)' : ''}</div>` : `<div class="note">${esc(room.sides[t].name)}이(가) 선물을 고르는 중…</div>`;
     } else {
       const what = { roll: '주사위를 굴리는 중', rerollAsk: '다시 굴릴지 고르는 중', buy: '가게를 보는 중', letter: '봉인할 카드를 고르는 중', giftTarget: '상대를 고르는 중', raid: '가시 습격 상대를 고르는 중', move: '이사할 카드를 고르는 중', shower: '소나기 효과를 고르는 중' }[ph] || '';
-      actions = `<div class="note">${curSid === sid && team ? '팀원 ' : ''}${esc(rollerName)}${team && curSid !== sid ? '(' + esc(cur.name) + ')' : ''}의 차례 · ${what}…${ph === 'buy' ? ` <span class="timer-mini">⏱ <b id="buy-timer">${buyLeft(room)}</b>초</span>` : ''}</div>`;
+      actions = `<div class="note">${curSid === sid && team ? '팀원 ' : ''}${esc(rollerName)}${team && curSid !== sid ? '(' + esc(cur.name) + ')' : ''}의 차례 · ${what}…${ph === 'buy' && !R.hasBot(room) ? ` <span class="timer-mini">⏱ <b id="buy-timer">${buyLeft(room)}</b>초</span>` : ''}</div>`;
     }
     const pl = room.players[S.uid];
     if (pl && pl.persona === 'smart') {
@@ -775,7 +775,7 @@
       const tab = S.shopTab;
       const tabs = [['market', '시장 ' + room.market.slots.filter(Boolean).length], ['special', '특수 카드'], ['grow', '성장']];
       let h = `<div class="sheet-h"><h2>간식 가게</h2><span class="coins">${COIN}<b>${me.coins}</b></span><button class="x" aria-label="닫기" onclick="Dubong.closeSheet()">×</button></div>
-        ${canAct ? `<div class="timer-row dark">⏱ <b id="buy-timer-sheet">${buyLeft(room)}</b>초 남음</div>` : ''}
+        ${canAct && !R.hasBot(room) ? `<div class="timer-row dark">⏱ <b id="buy-timer-sheet">${buyLeft(room)}</b>초 남음</div>` : ''}
         ${tagSummary(me, '내 태그')}
         <div class="tabs">${tabs.map(([k, l]) => `<button class="tab${tab === k ? ' on' : ''}" onclick="Dubong.shopTab('${k}')">${l}</button>`).join('')}</div>`;
       const tile = (id, slot, extra) => {
@@ -946,7 +946,7 @@
   // 가게 단계 15초 카운트다운: 시간이 지나면 굴린 사람 화면이 넘김 (그 화면이 멈춰 있으면 다른 사람이 5초 뒤 대신 넘김)
   setInterval(() => {
     const room = S.room;
-    if (!room || room.status !== 'playing' || !room.turn || room.turn.phase !== 'buy' || !room.turn.buyAt) return;
+    if (!room || room.status !== 'playing' || !room.turn || room.turn.phase !== 'buy' || !room.turn.buyAt || R.hasBot(room)) return;
     const left = buyLeft(room);
     ['buy-timer', 'buy-timer-sheet'].forEach(id => { const el = $(id); if (el) el.textContent = left; });
     const over = Date.now() - room.turn.buyAt - R.BUY_SECONDS * 1000;

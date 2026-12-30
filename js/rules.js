@@ -902,9 +902,11 @@
   }
 
   const BUY_SECONDS = 15;
+  const hasBot = (room) => Object.keys(room.players || {}).some(u => room.players[u] && room.players[u].bot);
   function timeoutPass(room, uid, now) {
     normalize(room);
     if (room.status !== 'playing' || !room.turn || room.turn.phase !== 'buy') fail('지금은 넘길 수 없어요.');
+    if (hasBot(room)) fail('컴퓨터가 있는 게임은 시간 제한이 없어요.');
     if (!room.turn.buyAt || (now || Date.now()) - room.turn.buyAt < BUY_SECONDS * 1000) fail('아직 시간이 남았어요.');
     addLog(room, `${nameOf(room, currentUid(room))}의 시간 초과 · 자동으로 넘겼어요`, 'system');
     return pass(room, currentUid(room));
@@ -1087,7 +1089,7 @@
 
   const api = {
     CARDS, CARD_ORDER, STAGES, ABILITIES, ABILITY_ORDER, FOCUS_TAGS, TEAMS, PERSONAS, PERSONA_ORDER, MISSIONS, MISSION_ORDER, SEASONS, SEASON_ROUNDS, MARKET_SLOTS,
-    seasonOf, seasonIdx, setSeasons, timeoutPass, BUY_SECONDS, addBot, removeBot, setBotProfile, requireTurnPhase: (room) => room.turn && room.turn.phase, chooseMission, predict, respondMole, chooseMove, chooseShower, tradable, tagCount, personaCount, has, priceOf, levelCost, abilityChoices, raidAmount, chooseRaid, canGiveCard, keepRoll, reroll, canReroll, START_COINS, START_CARDS, SUPPLY_BY_SIDES, SPECIAL_BY_SIDES, MAX_PLAYERS, RuleError,
+    seasonOf, seasonIdx, setSeasons, timeoutPass, BUY_SECONDS, hasBot, addBot, removeBot, setBotProfile, requireTurnPhase: (room) => room.turn && room.turn.phase, chooseMission, predict, respondMole, chooseMove, chooseShower, tradable, tagCount, personaCount, has, priceOf, levelCost, abilityChoices, raidAmount, chooseRaid, canGiveCard, keepRoll, reroll, canReroll, START_COINS, START_CARDS, SUPPLY_BY_SIDES, SPECIAL_BY_SIDES, MAX_PLAYERS, RuleError,
     normalize, createRoom, joinRoom, leaveRoom, setMode, setProfile, teamCheck, startGame, rollFirst, backToLobby,
     roll, resolveRoll, chooseLetter, chooseGiftTarget, respondGift, autoGift,
     buy, canBuy, levelUp, canLevelUp, pass, skipAway, forfeit,
