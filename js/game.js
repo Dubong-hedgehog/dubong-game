@@ -441,8 +441,8 @@
       const p = room.players[u];
       return `<div class="row-player"><span class="dice-mini" style="background:${esc(p.dice)}">${pipGrid(5, pipColor(p.dice))}</span>
         <img src="${IMG}stage1.webp" alt="">
-        <span class="grow">${esc(p.name)}${u === S.uid ? ' (나)' : ''}<br><span class="muted small">${R.PERSONAS[p.persona] ? R.PERSONAS[p.persona].icon + ' ' + esc(R.PERSONAS[p.persona].name) : ''}</span></span>
-        <span class="badge ${u === room.hostUid ? 'host' : ''}">${u === room.hostUid ? '방장' : (p.online === false ? '자리 비움' : '참가')}</span></div>`;
+        <span class="grow">${p.bot ? '🤖 ' : ''}${esc(p.name)}${u === S.uid ? ' (나)' : ''}<br><span class="muted small">${R.PERSONAS[p.persona] ? (p.bot && host ? `<button class="linkish" onclick="Dubong.botPersona('${u}')">${R.PERSONAS[p.persona].icon} ${esc(R.PERSONAS[p.persona].name)} ▾</button>` : R.PERSONAS[p.persona].icon + ' ' + esc(R.PERSONAS[p.persona].name)) : ''}</span></span>
+        ${p.bot && host ? `${team ? `<button class="btn small ghost" onclick="Dubong.botTeam('${u}')">팀 바꾸기</button>` : ''}<button class="btn small ghost" onclick="Dubong.removeBot('${u}')">빼기</button>` : `<span class="badge ${u === room.hostUid ? 'host' : ''}">${u === room.hostUid ? '방장' : p.bot ? '컴퓨터' : (p.online === false ? '자리 비움' : '참가')}</span>`}</div>`;
     };
     if (team) {
       $('lobby-players').innerHTML = ['A', 'B'].map(t => {
@@ -453,6 +453,7 @@
     } else {
       $('lobby-players').innerHTML = room.joinOrder.map(row).join('');
     }
+    if (host && room.joinOrder.length < R.MAX_PLAYERS) $('lobby-players').innerHTML += `<button class="btn ghost wide addbot" onclick="Dubong.addBot()">🤖 컴퓨터 추가 <small>혼자서도 AI와 대전</small></button>`;
     $('lobby-dice').innerHTML = me ? diceSwatches(me.dice, 'Dubong.lobbyDice') : '';
     $('lobby-persona').innerHTML = me ? R.PERSONA_ORDER.map(k => { const P = R.PERSONAS[k]; return `<button class="persona${me.persona === k ? ' on' : ''}" onclick="Dubong.persona('${k}')"><img src="${IMG}p_${k}.webp" alt=""><b>${P.icon} ${esc(P.name)}</b><small>${esc(P.text)}</small></button>`; }).join('') : '';
     $('lobby-season').innerHTML = `
@@ -855,6 +856,10 @@
     buy(id, slot) { S.sheet = null; act(r => R.buy(r, S.uid, id, slot)); },
     shopTab(t) { S.shopTab = t; render(); },
     persona(k) { lobbyTx(r => R.setProfile(r, S.uid, { persona: k })); },
+    addBot() { lobbyTx(r => R.addBot(r, S.uid, Date.now())); },
+    removeBot(id) { lobbyTx(r => R.removeBot(r, S.uid, id)); },
+    botPersona(id) { const cur = S.room.players[id].persona; const nx = R.PERSONA_ORDER[(R.PERSONA_ORDER.indexOf(cur) + 1) % R.PERSONA_ORDER.length]; lobbyTx(r => R.setBotProfile(r, S.uid, id, { persona: nx })); },
+    botTeam(id) { const t = S.room.players[id].team === 'A' ? 'B' : 'A'; lobbyTx(r => R.setBotProfile(r, S.uid, id, { team: t })); },
     seasons(on) { lobbyTx(r => R.setSeasons(r, S.uid, on)); },
     mission(id) { act(r => R.chooseMission(r, S.uid, id)); },
     predOpen() { const p = S.room.players[S.uid].predict; S.pred = { target: p ? p.target : null, num: p ? p.num : null }; render(); },
@@ -920,6 +925,24 @@
     }
   }).catch(e => { console.error(e); toast('로그인에 실패했어요. 새로고침 해주세요.', 'err'); });
   setInterval(() => { if (S.room && S.room.status === 'playing') render(); }, 15000);
+  // 컴퓨터(AI) 플레이어: 방장 화면이 대신 움직임 (사람이 볼 수 있게 조금씩 쉬면서)
+  setInterval(() => {
+    const room = S.room;
+    if (!room || room.status !== 'playing' || room.hostUid !== S.uid || S.botBusy || !window.DubongBot) return;
+    if (Overlay && Overlay.busy && Overlay.busy()) return;
+    if (Date.now() - (room.updatedAt || 0) < 1500) return;
+    for (const u of room.joinOrder) {
+      const p = room.players[u];
+      if (!p || !p.bot) continue;
+      const d = window.DubongBot.decide(room, u);
+      if (!d) continue;
+      S.botBusy = true;
+      Store.tx(S.code, cur => { if (!cur) return null; const r = R.normalize(cur); const dd = window.DubongBot.decide(r, u); if (!dd) return undefined; try { dd.run(r); } catch (e) { console.warn('bot', e); return undefined; } r.updatedAt = Date.now(); return r; })
+        .catch(() => {}).then(() => { S.botBusy = false; });
+      return;
+    }
+  }, 400);
+
   // 가게 단계 15초 카운트다운: 시간이 지나면 굴린 사람 화면이 넘김 (그 화면이 멈춰 있으면 다른 사람이 5초 뒤 대신 넘김)
   setInterval(() => {
     const room = S.room;

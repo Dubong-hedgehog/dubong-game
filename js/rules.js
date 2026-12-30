@@ -237,8 +237,43 @@
     if (room.status === 'playing') fail('게임 중에는 나갈 수 없어요.');
     delete room.players[uid];
     room.joinOrder = room.joinOrder.filter(u => u !== uid);
-    if (room.hostUid === uid) room.hostUid = room.joinOrder[0] || null;
+    if (room.hostUid === uid) room.hostUid = room.joinOrder.find(u => !room.players[u].bot) || null;
+    if (!room.hostUid) { room.joinOrder.forEach(u => delete room.players[u]); room.joinOrder = []; }
     return room;
+  }
+
+  /* ---------- 컴퓨터(AI) 플레이어 ---------- */
+  const BOT_NAMES = ['봇 두봉', '봇 가시', '봇 밤톨'];
+  const BOT_DICE = ['#8E63D2', '#2E9E5B', '#F28DB2'];
+  function addBot(room, uid, now) {
+    normalize(room);
+    if (room.hostUid !== uid) fail('방장만 컴퓨터를 넣을 수 있어요.');
+    if (room.status !== 'lobby') fail('대기실에서만 넣을 수 있어요.');
+    if (room.joinOrder.length >= MAX_PLAYERS) fail('방이 가득 찼어요. (최대 4명)');
+    let i = 0;
+    while (room.players['bot' + i]) i++;
+    const id = 'bot' + i;
+    const countA = room.joinOrder.filter(u => room.players[u].team === 'A').length;
+    const countB = room.joinOrder.length - countA;
+    room.players[id] = { name: BOT_NAMES[i % BOT_NAMES.length], color: '#6B6B6B', dice: BOT_DICE[i % BOT_DICE.length], joinedAt: now || 0, online: true, bot: true,
+      team: countA <= countB ? 'A' : 'B', persona: PERSONA_ORDER[i % PERSONA_ORDER.length] };
+    room.joinOrder.push(id);
+    return room;
+  }
+  function removeBot(room, uid, botId) {
+    normalize(room);
+    if (room.hostUid !== uid) fail('방장만 뺄 수 있어요.');
+    if (room.status !== 'lobby') fail('대기실에서만 뺄 수 있어요.');
+    if (!room.players[botId] || !room.players[botId].bot) fail('컴퓨터가 아니에요.');
+    delete room.players[botId];
+    room.joinOrder = room.joinOrder.filter(u => u !== botId);
+    return room;
+  }
+  function setBotProfile(room, uid, botId, patch) {
+    normalize(room);
+    if (room.hostUid !== uid) fail('방장만 바꿀 수 있어요.');
+    if (!room.players[botId] || !room.players[botId].bot) fail('컴퓨터가 아니에요.');
+    return setProfile(room, botId, patch);
   }
 
   function setMode(room, uid, mode) {
@@ -1052,7 +1087,7 @@
 
   const api = {
     CARDS, CARD_ORDER, STAGES, ABILITIES, ABILITY_ORDER, FOCUS_TAGS, TEAMS, PERSONAS, PERSONA_ORDER, MISSIONS, MISSION_ORDER, SEASONS, SEASON_ROUNDS, MARKET_SLOTS,
-    seasonOf, seasonIdx, setSeasons, timeoutPass, BUY_SECONDS, chooseMission, predict, respondMole, chooseMove, chooseShower, tradable, tagCount, personaCount, has, priceOf, levelCost, abilityChoices, raidAmount, chooseRaid, canGiveCard, keepRoll, reroll, canReroll, START_COINS, START_CARDS, SUPPLY_BY_SIDES, SPECIAL_BY_SIDES, MAX_PLAYERS, RuleError,
+    seasonOf, seasonIdx, setSeasons, timeoutPass, BUY_SECONDS, addBot, removeBot, setBotProfile, requireTurnPhase: (room) => room.turn && room.turn.phase, chooseMission, predict, respondMole, chooseMove, chooseShower, tradable, tagCount, personaCount, has, priceOf, levelCost, abilityChoices, raidAmount, chooseRaid, canGiveCard, keepRoll, reroll, canReroll, START_COINS, START_CARDS, SUPPLY_BY_SIDES, SPECIAL_BY_SIDES, MAX_PLAYERS, RuleError,
     normalize, createRoom, joinRoom, leaveRoom, setMode, setProfile, teamCheck, startGame, rollFirst, backToLobby,
     roll, resolveRoll, chooseLetter, chooseGiftTarget, respondGift, autoGift,
     buy, canBuy, levelUp, canLevelUp, pass, skipAway, forfeit,
