@@ -7,7 +7,8 @@
   const C = R.CARDS;
 
   // 조정 가능한 성향 값 (자체 대국으로 튜닝)
-  const TUNE = { early: 30, late: 12, lateFrac: 0.9, saveDelay: 99, lateStage: 4 };
+  // 자체 대국 진화 실험(24세대)으로 찾은 값
+  const TUNE = {early: 30, late: 12, lateFrac: 0.9, saveDelay: 99, lateStage: 4, dblBias: 0.3, theftW: 1, redLeader: 0.4, purpleLeader: 0.5, missionW: 0.45, missionDoneW: 0.9, shareGap: 8, rerollFrac: 0.415, restPayback: 3, waterMin: 2, valueRank: 0, hiveW: 1, minValue: 0, redW: 1, festVal: 4.861, letterVal: 3, giftVal: 4, moveVal: 3, showerVal: 3, synFuture: 0, blueW: 2.003, greenW: 1, oppBlueW: 0};
   const P1 = d => (d >= 1 && d <= 6) ? 1 / 6 : 0;
   const P2 = d => (d >= 2 && d <= 12) ? (6 - Math.abs(d - 7)) / 36 : 0;
   const P = (mode, d) => mode === 2 ? P2(d) : P1(d);
@@ -54,7 +55,7 @@
         }
       } else if (c.type === 'purple') {
         const p6 = P(mode, 6);
-        const val = { festival: opps.length === 1 ? 5 : 2 * opps.length, letter: 3, gift: 4, move: 3, shower: 3 }[id] || 2;
+        const val = { festival: opps.length === 1 ? TUNE.festVal : TUNE.festVal * 0.4 * opps.length, letter: TUNE.letterVal, gift: TUNE.giftVal, move: TUNE.moveVal, shower: TUNE.showerVal }[id] || 2;
         ev += p6 * val;
       }
     }
@@ -62,9 +63,9 @@
   }
 
   function bestMode(room, sid, cards) {
-    const e1 = roundEV(room, sid, cards, 1) - theftOnMyRoll(room, sid, cards, 1);
-    const e2 = roundEV(room, sid, cards, 2) - theftOnMyRoll(room, sid, cards, 2);
-    const dbl = R.has(room.sides[sid], 'doubles') ? 0.3 : 0;
+    const e1 = roundEV(room, sid, cards, 1) - TUNE.theftW * theftOnMyRoll(room, sid, cards, 1);
+    const e2 = roundEV(room, sid, cards, 2) - TUNE.theftW * theftOnMyRoll(room, sid, cards, 2);
+    const dbl = R.has(room.sides[sid], 'doubles') ? TUNE.dblBias : 0;
     return e2 + dbl > e1 ? { mode: 2, ev: e2 } : { mode: 1, ev: e1 };
   }
 
@@ -91,9 +92,20 @@
     return Math.min(loss, me.coins + 2);
   }
 
-  // 내 차례에 굴릴 때 기대 수입 (주사위 개수 정할 때) — 상대 장난 카드 피해까지 뺌
+  // 내가 굴린 숫자로 상대 파랑 카드가 받는 양 (상대를 돕는 정도)
+  function oppGainOnMyRoll(room, sid, mode) {
+    let g = 0;
+    for (const o of room.order) {
+      if (o === sid) continue;
+      const os = room.sides[o];
+      for (const id of Object.keys(os.cards)) { const c = C[id]; if (c && c.type === 'blue') g += R.activeCount(os, id) * payout(room, os.cards, id) * c.dice.reduce((a, d) => a + P(mode, d), 0); }
+    }
+    return g;
+  }
+
+  // 내 차례에 굴릴 때 기대 수입 (주사위 개수 정할 때) — 상대 장난 카드 피해, 상대 파랑 카드 이득까지 반영
   function ownTurnEV(room, sid, cards, mode) {
-    let ev = -theftOnMyRoll(room, sid, cards, mode);
+    let ev = -TUNE.theftW * theftOnMyRoll(room, sid, cards, mode) - (TUNE.oppBlueW ? TUNE.oppBlueW * oppGainOnMyRoll(room, sid, mode) : 0);
     for (const id of Object.keys(cards)) {
       const c = C[id];
       if (!c || (c.type !== 'blue' && c.type !== 'green')) continue;
@@ -131,6 +143,14 @@
     plus[id] = (plus[id] || 0) + 1;
     let v = bestMode(room, sid, plus).ev - base;
     const c = C[id];
+    if (c.type === 'red') v *= TUNE.redW;
+    if (c.type === 'blue') v *= TUNE.blueW;
+    if (c.type === 'green') v *= TUNE.greenW;
+    // 앞으로 같은 태그를 더 모을 가능성 (시너지 기대)
+    if (TUNE.synFuture) {
+      for (const t of c.tags) for (const oid of Object.keys(side.cards)) { const oc = C[oid]; if (oc && oc.perTag === t) v += TUNE.synFuture * oc.mult * 0.1; }
+      if (c.perTag) v += TUNE.synFuture * c.mult * 0.1 * Math.max(0, 3 - tagN(side.cards, c.perTag));
+    }
     // 상대 시너지를 키워주는 카드는 감점 (벌집·들고양이·수달)
     for (const o of room.order) {
       if (o === sid) continue;
@@ -139,35 +159,35 @@
         const oc = C[oid];
         if (!oc) continue;
         const n = R.activeCount(os, oid);
-        if (oc.perTagAll && c.tags.includes(oc.perTagAll)) v -= n * oc.mult * oc.dice.reduce((a, d) => a + P(oppMode(os), d), 0);
+        if (oc.perTagAll && c.tags.includes(oc.perTagAll)) v -= TUNE.hiveW * n * oc.mult * oc.dice.reduce((a, d) => a + P(oppMode(os), d), 0);
       }
     }
     // 1등 견제: 앞선 상대가 자주 굴리는 숫자의 장난 카드는 가산
     if (c.type === 'red') {
       const L = leader(room, sid);
-      if (L && room.sides[L].stage >= side.stage) v += 0.4 * c.dice.reduce((a, d) => a + P(oppMode(room.sides[L]), d), 0) * 6;
+      if (L && room.sides[L].stage >= side.stage) v += TUNE.redLeader * c.dice.reduce((a, d) => a + P(oppMode(room.sides[L]), d), 0) * 6;
     }
     if (c.type === 'purple' && ['letter', 'festival', 'gift'].includes(id)) {
       const L = leader(room, sid);
-      if (L && room.sides[L].stage > side.stage) v += 0.5;
+      if (L && room.sides[L].stage > side.stage) v += TUNE.purpleLeader;
     }
     // 비밀 미션: 진행도가 오르면 보상 비례 가산
     const pls = side.members.map(u => room.players[u]).filter(p => p && p.mission && !p.missionDone);
     for (const pl of pls) {
       const before = missionProgress(room, sid, side.cards, pl), after = missionProgress(room, sid, plus, pl);
-      if (after > before) v += (after - before) * R.MISSIONS[pl.mission].reward * (after >= 1 ? 0.9 : 0.45);
+      if (after > before) v += (after - before) * R.MISSIONS[pl.mission].reward * (after >= 1 ? TUNE.missionDoneW : TUNE.missionW);
     }
     return v;
   }
 
-  const ABILITY_PRIORITY = ['raid', 'sprout', 'focus', 'doubles', 'reroll', 'dgift', 'sniper', 'rest', 'share'];
+  const ABILITY_PRIORITY = ['raid', 'rest', 'focus', 'doubles', 'reroll', 'dgift', 'sniper', 'sprout', 'share'];
   TUNE.abil = ABILITY_PRIORITY;
   function pickAbility(room, sid) {
     const side = room.sides[sid];
     const ok = R.abilityChoices(room, side).filter(x => x.ok).map(x => x.id);
     const others = room.order.filter(s => s !== sid).map(s => room.sides[s].coins);
     const avg = others.reduce((a, b) => a + b, 0) / Math.max(1, others.length);
-    if (ok.includes('share') && avg - side.coins >= 8) return 'share';
+    if (ok.includes('share') && avg - side.coins >= TUNE.shareGap) return 'share';
     const mode = bestMode(room, sid, side.cards).mode;
     for (const a of TUNE.abil) {
       if (!ok.includes(a)) continue;
@@ -244,7 +264,7 @@
         return { label: '예측', run: r => R.predict(r, b, t, num) };
       }
       const e1 = ownTurnEV(room, sid, side.cards, 1), e2 = ownTurnEV(room, sid, side.cards, 2);
-      const dblBonus = (R.has(side, 'doubles') ? 0.3 : 0) + (pl.mission === 'doubles' && !pl.missionDone ? 7 / 12 : 0);
+      const dblBonus = (R.has(side, 'doubles') ? TUNE.dblBias : 0) + (pl.mission === 'doubles' && !pl.missionDone ? 7 / 12 : 0);
       const n = e2 + dblBonus > e1 ? 2 : 1;
       return { label: `주사위 ${n}개`, run: r => R.roll(r, b, n) };
     }
@@ -252,7 +272,7 @@
       const lr = room.lastRoll;
       const got = lr && lr.deltas ? (lr.deltas[sid] || 0) : 0;
       const exp = ownTurnEV(room, sid, side.cards, room.turn.dice ? room.turn.dice.length : 1);
-      return got < exp * 0.6 ? { label: '다시 굴리기', run: r => R.reroll(r, b) } : { label: '이대로', run: r => R.keepRoll(r, b) };
+      return got < exp * TUNE.rerollFrac ? { label: '다시 굴리기', run: r => R.reroll(r, b) } : { label: '이대로', run: r => R.keepRoll(r, b) };
     }
     if (ph === 'letter') {
       const t = opps.filter(o => R.sealableCards(room.sides[o]).length).sort((x, y) => threat(room, y) - threat(room, x))[0];
@@ -274,7 +294,7 @@
       return { label: '이사', run: r => R.chooseMove(r, b, best.o, best.id, mine) };
     }
     if (ph === 'shower') {
-      if (R.tagCount(side, '물가') >= 2) return { label: '소나기 물가', run: r => R.chooseShower(r, b, 'water') };
+      if (R.tagCount(side, '물가') >= TUNE.waterMin) return { label: '소나기 물가', run: r => R.chooseShower(r, b, 'water') };
       const t = opps.slice().sort((x, y) => (R.tagCount(room.sides[y], '숲') + threat(room, y) * 0.05) - (R.tagCount(room.sides[x], '숲') + threat(room, x) * 0.05))[0];
       return { label: '소나기 숲', run: r => R.chooseShower(r, b, 'dry', t) };
     }
@@ -301,15 +321,15 @@
         if (R.canBuy(room, b, id)) continue;
         const price = R.priceOf(side, id);
         const v = cardValue(room, sid, id, b);
-        if (v <= 0) continue;
-        const payback = price / v;
+        if (v <= TUNE.minValue) continue;
+        const payback = price / v - TUNE.valueRank * v;
         const limit = late ? TUNE.late : TUNE.early;
         if (payback > limit) continue;
         // 성장 직전이면 돈을 아낌: 사고 나면 성장이 2라운드 이상 늦어지면 패스
         if (late && (nextCost - (side.coins - price)) / income - (nextCost - side.coins) / income > TUNE.saveDelay) continue;
         if (!best || payback < best.payback) best = { id, payback };
       }
-      if (R.has(side, 'rest') && !side.restedLast && (!best || best.payback > 3)) return { label: '휴식', run: r => R.pass(r, b) };
+      if (R.has(side, 'rest') && !side.restedLast && (!best || best.payback > TUNE.restPayback)) return { label: '휴식', run: r => R.pass(r, b) };
       if (best) {
         const slot = room.market.slots.indexOf(best.id);
         return { label: '구매 ' + C[best.id].name, run: r => R.buy(r, b, best.id, slot >= 0 ? slot : undefined) };
