@@ -6,6 +6,8 @@
   const R = (typeof module !== 'undefined' && module.exports) ? require('./rules.js') : root.DubongRules;
   const C = R.CARDS;
 
+  // 조정 가능한 성향 값 (자체 대국으로 튜닝)
+  const TUNE = { early: 30, late: 12, lateFrac: 0.9, saveDelay: 99, lateStage: 4 };
   const P1 = d => (d >= 1 && d <= 6) ? 1 / 6 : 0;
   const P2 = d => (d >= 2 && d <= 12) ? (6 - Math.abs(d - 7)) / 36 : 0;
   const P = (mode, d) => mode === 2 ? P2(d) : P1(d);
@@ -158,7 +160,8 @@
     return v;
   }
 
-  const ABILITY_PRIORITY = ['sprout', 'raid', 'focus', 'doubles', 'reroll', 'dgift', 'sniper', 'rest', 'share'];
+  const ABILITY_PRIORITY = ['raid', 'sprout', 'focus', 'doubles', 'reroll', 'dgift', 'sniper', 'rest', 'share'];
+  TUNE.abil = ABILITY_PRIORITY;
   function pickAbility(room, sid) {
     const side = room.sides[sid];
     const ok = R.abilityChoices(room, side).filter(x => x.ok).map(x => x.id);
@@ -166,7 +169,7 @@
     const avg = others.reduce((a, b) => a + b, 0) / Math.max(1, others.length);
     if (ok.includes('share') && avg - side.coins >= 8) return 'share';
     const mode = bestMode(room, sid, side.cards).mode;
-    for (const a of ABILITY_PRIORITY) {
+    for (const a of TUNE.abil) {
       if (!ok.includes(a)) continue;
       if (a === 'doubles' && mode !== 2) continue;
       if (a === 'share') continue;
@@ -290,7 +293,7 @@
       // 2) 살 카드 고르기 (기대 수입 대비 가격)
       const nextCost = R.levelCost(side, side.stage + 1, room);
       const income = Math.max(0.5, bestMode(room, sid, side.cards).ev);
-      const late = side.stage >= 3 || side.coins >= nextCost * 0.6;
+      const late = side.stage >= TUNE.lateStage || side.coins >= nextCost * TUNE.lateFrac;
       let best = null;
       const ids = new Set(room.market.slots.filter(Boolean));
       R.CARD_ORDER.filter(id => C[id].type === 'purple').forEach(id => ids.add(id));
@@ -300,10 +303,10 @@
         const v = cardValue(room, sid, id, b);
         if (v <= 0) continue;
         const payback = price / v;
-        const limit = late ? 3.5 : 9;
+        const limit = late ? TUNE.late : TUNE.early;
         if (payback > limit) continue;
         // 성장 직전이면 돈을 아낌: 사고 나면 성장이 2라운드 이상 늦어지면 패스
-        if (late && (nextCost - (side.coins - price)) / income - (nextCost - side.coins) / income > 2) continue;
+        if (late && (nextCost - (side.coins - price)) / income - (nextCost - side.coins) / income > TUNE.saveDelay) continue;
         if (!best || payback < best.payback) best = { id, payback };
       }
       if (R.has(side, 'rest') && !side.restedLast && (!best || best.payback > 3)) return { label: '휴식', run: r => R.pass(r, b) };
@@ -316,7 +319,8 @@
     return null;
   }
 
-  const api = { decide, roundEV, cardValue, threat };
+
+  const api = { TUNE, decide, roundEV, cardValue, threat };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.DubongBot = api;
 })(typeof window !== 'undefined' ? window : globalThis);
